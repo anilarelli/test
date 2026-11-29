@@ -25175,3 +25175,317 @@ Expected: Denied (Access Denied)
 
 
 
+
+Lesson: The 5 major policy/control types
+This is where IAM starts becoming useful for real DevSecOps and cloud security work. These mechanisms solve different problems; confusing them is one of the most common AWS security mistakes.
+
+Today's focus: understand who grants permissions, who restricts permissions, and who can assume a role.
+
+1. Identity-based policies
+Attached to an identity.
+
+An identity can be:
+- IAM User
+- IAM Group
+- IAM Role
+
+
+
+
+
+Example
+You attach this policy to an IAM user:
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::devsecops-bucket/*"
+    }
+  ]
+}
+
+
+What does it mean?
+The identity receiving this policy can read objects in the specified bucket, assuming no other applicable restrictions deny the request.
+
+
+
+
+
+
+2. Resource-based policies
+Attached to a resource.
+
+Instead of granting permission from the identity side, the resource itself defines who can access it and what they can do.
+
+Common examples:
+- S3 bucket policies
+- AWS Lambda resource policies
+- KMS key policies
+- SQS queue policies
+
+
+
+
+
+Example — S3 bucket policy
+Imagine an S3 bucket has the following bucket policy:
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowSpecificUserToRead",
+      "Effect": "Allow",
+      "Principal": {
+        "AWS": "arn:aws:iam::111122223333:user/devsecops-lab-user"
+      },
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::devsecops-bucket/*"
+    }
+  ]
+}
+
+
+Understand every field
+Field	Meaning
+Principal	Who is being granted access
+AWS	AWS principal
+Account ID	Account containing the principal
+Action	Operation being permitted
+Resource	Objects within the specified bucket
+
+Unlike the identity policy we previously created, this policy is attached to the bucket and specifies the principal.
+
+
+
+
+
+
+3. Role trust policy
+Trust policy controls who can assume a role.
+
+This is fundamentally different from the permission policy attached to the role.
+
+An IAM role has two separate security questions:
+1. Who is allowed to assume this role? → Trust policy.
+2. What can the assumed role do? → Permissions policy.
+
+
+
+
+
+Example: Trust policy
+Imagine a DevSecOps engineer wants a Jenkins pipeline to assume an AWS role.
+
+The role's trust policy might look like this:
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {
+        "AWS": "arn:aws:iam::111122223333:role/JenkinsRole"
+      },
+      "Action": "sts:AssumeRole"
+    }
+  ]
+}
+
+
+Explanation
+Field	Meaning
+Principal	The entity permitted to assume this role
+AWS	The AWS principal type
+JenkinsRole	The trusted role
+sts:AssumeRole	API action to assume the role
+
+Important
+
+This trust policy does not give Jenkins permission to access S3, EC2 or other services. It only establishes who may assume the role, subject to the relevant authorization checks.
+
+The role also needs permissions
+For example, the role's permissions policy might be:
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::deployment-artifacts/*"
+    }
+  ]
+}
+
+
+
+
+4. Permissions boundary
+Permissions boundary defines the maximum permissions an identity-based policy can grant to an IAM user or role.
+
+It doesn't grant permissions by itself.
+
+
+
+
+
+5. Service Control Policies (SCPs)
+SCPs are organization-level guardrails in AWS Organizations.
+
+SCPs are used by organizations to limit the maximum permissions available to accounts or entities within affected member accounts.
+
+
+
+
+
+
+Example
+A company wants to ensure that no member account in its AWS Organization can use certain services or actions.
+
+An SCP might restrict an action:
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Deny",
+      "Action": "s3:DeleteBucket",
+      "Resource": "*"
+    }
+  ]
+}
+
+
+
+
+Mental model
+
+SCP = Organization-wide permission guardrails for affected AWS accounts.
+
+
+
+
+
+
+6. Compare all five
+Policy/control						Where it applies			Main purpose
+Identity-based						User, group or role			Grant permissions to an identity
+Resource-based							Resource				Define access to a resource
+Trust policy						IAM role					Define trusted principals who may assume the role
+Permissions boundary				User or role				Limit permissions that identity-based policies can grant
+
+SCP	AWS Organizations/account hierarchy	Organization-level permission guardrails
+
+
+
+
+Practical Lab: IAM Roles & STS (Temporary Credentials)
+
+
+We're moving from IAM policies attached to users to IAM roles and temporary credentials.
+
+This is one of the most important concepts for securing CI/CD pipelines, AWS workloads, EC2, EKS and applications.
+
+
+
+
+1. Why IAM roles exist
+Previously, our lab used:
+IAM User
+
+devsecops-lab-user
+
+Identity → attached policy → permission
+
+IAM users can have long-term credentials, such as passwords or access keys. These credentials can be difficult to manage securely when used by applications and pipelines.
+
+Imagine Jenkins needs to upload deployment artifacts to S3.
+The insecure approach
+
+Jenkins → stored AWS access key → AWS
+
+Risk: long-lived credentials can leak from configuration, logs, repositories or backups.
+
+
+
+
+A better approach is to use an IAM role and temporary credentials.
+The preferred role-based approach
+
+Jenkins/workload → authorized role assumption → temporary credentials → AWS API
+
+Temporary credentials expire automatically.
+
+
+
+2. What is STS?
+AWS Security Token Service (STS)
+
+STS provides temporary security credentials for AWS identities.
+
+These credentials generally consist of:
+
+Credential							Purpose
+AccessKeyId							Temporary access key identifier
+SecretAccessKey						Secret used to sign AWS requests
+SessionToken						Token associated with the temporary session
+Expiration							Time after which the credentials expire
+
+
+
+
+3. Lab architecture
+We'll create a role specifically for this lab.
+
+
+
+
+Our objective:
+- Create an IAM role.
+- Configure its trust policy.
+- Attach permissions.
+- Assume the role.
+- Understand temporary credentials.
+- Verify the identity after assuming the role.
+
+
+
+
+
+
+4. Create the IAM role
+Step 1 — Open IAM
+Open the AWS Console:
+AWS IAM ConsoleNavigate to:
+
+IAM → Roles → Create role
+Step 2 — Select trusted entity
+Choose:
+- Trusted entity type: AWS account
+- AWS account: This account
+Don't select an AWS service for this particular lab.
+
+Click Next.
+Step 3 — Permissions
+For now, don't attach any permission policies at this step.
+
+Click Next.
+Step 4 — Name the role
+Use:
+DevSecOpsLab-ReadOnlyRole
+
+Create the role.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
