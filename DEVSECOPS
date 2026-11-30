@@ -25479,6 +25479,64 @@ Create the role.
 
 
 
+Step 5 — Configure the role's trust policy
+Now we're configuring who is allowed to assume DevSecOpsLab-ReadOnlyRole.
+
+This is not the role's permission policy. We're only configuring the trust relationship.
+1. Open the role
+In AWS Console:
+
+IAM → Roles → DevSecOpsLab-ReadOnlyRole → Trust relationships → Edit trust policy
+
+You'll see a JSON document.
+
+Replace it with the following policy.
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "TrustDevSecOpsLabUser",
+      "Effect": "Allow",
+      "Principal": {
+        "AWS": "arn:aws:iam::YOUR_ACCOUNT_ID:user/devsecops-lab-user"
+      },
+      "Action": "sts:AssumeRole"
+    }
+  ]
+}
+
+
+Replace YOUR_ACCOUNT_ID with your 12-digit AWS account ID.
+
+2. Understand this trust policy
+Element				Explanation
+Version				Policy language version
+Statement			Rule or rules in the policy
+Sid					Identifier for this statement
+Effect: Allow		Allows the specified trust action
+Principal			The IAM user we trust
+Action				sts:AssumeRole
+Resource			Not specified in this trust statement; the trust policy is attached to this role
+
+3. What does Principal mean here?
+"Principal": {
+  "AWS": "arn:aws:iam::YOUR_ACCOUNT_ID:user/devsecops-lab-user"
+}
+
+
+This identifies the specific IAM user that is trusted to assume this role.
+
+We aren't trusting:
+- All AWS accounts.
+- Every user in our account.
+- Every IAM role.
+- Anonymous identities.
+Trust is narrowly scoped
+
+This role trusts only the specified IAM user, subject to the applicable AWS authorization checks.
+
+4. Save
+Click Update trust policy.
 
 
 
@@ -25486,6 +25544,152 @@ Create the role.
 
 
 
+Step 6 — Allow the IAM user to assume the role
+We've configured the role to trust devsecops-lab-user.
+
+But there's another side to the authorization: the user also needs permission to call sts:AssumeRole on that role.
+Two-sided authorization concept
+Role trust policy
+
+Who is trusted?
+
+Configured ✓
 
 
+User permission
+
+Who is authorized to call AssumeRole?
+
+Configure now
+
+
+
+
+1. Open the IAM user
+Navigate to:
+
+IAM → Users → devsecops-lab-user → Permissions → Add permissions → Create inline policy
+
+Select the JSON tab.
+2. Add this policy
+Replace YOUR_ACCOUNT_ID with your actual AWS account ID.
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AssumeDevSecOpsLabRole",
+      "Effect": "Allow",
+      "Action": "sts:AssumeRole",
+      "Resource": "arn:aws:iam::YOUR_ACCOUNT_ID:role/DevSecOpsLab-ReadOnlyRole"
+    }
+  ]
+}
+
+
+3. Understand the policy
+Field	Meaning
+Effect	Allow
+Action	sts:AssumeRole
+Resource	Only our specific IAM role ARN
+
+We are not granting the user permission to assume every role in the account.
+
+The permission is restricted to:
+arn:aws:iam::YOUR_ACCOUNT_ID:role/DevSecOpsLab-ReadOnlyRole
+
+
+This is an example of least privilege applied to role assumption.
+4. Save the inline policy
+Click Next, name the policy:
+AssumeDevSecOpsLabRole
+
+Then click Create policy
+
+
+
+
+
+
+Step 7 — Attach permissions to the role itself
+We have now configured:
+- Trust policy — the IAM user is trusted.
+- User policy — the IAM user is permitted to call sts:AssumeRole on this specific role.
+But the role currently has no permissions to access AWS services. Let's give it narrowly scoped S3 read access to our lab bucket.
+1. Open the role
+IAM → Roles → DevSecOpsLab-ReadOnlyRole → Permissions → Add permissions → Create inline policy
+
+Select JSON.
+2. Add the role's permission policy
+Use this JSON and replace ACTUAL_BUCKET_NAME with your lab bucket's actual name.
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ListObjectsInLabBucket",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::ACTUAL_BUCKET_NAME"
+    },
+    {
+      "Sid": "ReadObjectsInLabBucket",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::ACTUAL_BUCKET_NAME/*"
+    }
+  ]
+}
+
+
+3. Why are we attaching permissions to the role?
+IAM User permissions
+
+Allows the user to assume the specific role.
+
+AssumeRole
+IAM Role permissions
+
+Allow the assumed role to list objects and read objects from the lab bucket.
+
+
+The user does not acquire the role's permissions simply because the user has an sts:AssumeRole permission. After successfully assuming the role, the resulting session operates using the role's permissions, subject to AWS authorization controls.
+4. Save the policy
+Name the inline policy:
+DevSecOpsLab-S3ReadAccess
+
+Click Create policy.
+
+
+
+
+
+Step 8 — Switch to the IAM role
+1. Sign in as devsecops-lab-user
+Use the IAM user login, not your root account or administrator identity.
+2. Open Switch Role
+In the AWS Console:
+- Click your account/identity menu in the top-right corner.
+- Select Switch role.
+
+
+3. Enter the role details
+Field	Value
+Account	Your 12-digit AWS Account ID
+Role	DevSecOpsLab-ReadOnlyRole
+Display name	IAM Role Lab (optional)
+Color	Any (optional)
+
+Use your own AWS account ID, not the example account ID from our policy examples.
+4. Switch
+Click Switch role.
+
+
+
+
+
+Step 9 — Test the role's actual permissions
+Once you've successfully switched:
+1. Open Amazon S3 in the AWS Console.
+2. Navigate to your lab bucket. If the bucket doesn't appear in the account-wide bucket listing, try accessing it through the bucket URL or direct navigation.
+3. Open iam-test.txt.
+4. Try downloading it.
 
