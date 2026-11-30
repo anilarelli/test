@@ -25693,3 +25693,136 @@ Once you've successfully switched:
 3. Open iam-test.txt.
 4. Try downloading it.
 
+
+
+
+
+Lesson: IAM Roles, STS & Temporary Credentials — Deep Dive
+Your role-assumption lab is successful. Both the allowed read operation and the restricted write operation behaved as expected.
+
+You've now demonstrated role-based access control in AWS Console.
+
+1. What happened behind the scenes?
+When you switched roles, AWS didn't transform your IAM user into a different permanent identity.
+
+Instead, AWS STS created a temporary role session.
+
+
+
+
+What STS provides
+The temporary credentials associated with an assumed role session include:
+- Temporary access key ID
+- Temporary secret access key
+- Session token
+- Expiration time
+These are temporary credentials. They expire and are not equivalent to permanent IAM user access keys.
+
+
+
+
+
+
+
+
+2. IAM User vs IAM Role
+Feature					IAM User										IAM Role
+Identity				Persistent identity								Assumable identity
+Credentials				Can have long-term credentials					Temporary credentials when assumed
+Password				Can have console password						No conventional role password
+Access keys				Can have long-term access keys					Session credentials
+Trust policy			Normally not used								Core role-assumption mechanism
+Common usage			Human identity (legacy or specific cases)		Workloads, federated users, AWS services, delegated access
+Security preference		Avoid long-lived credentials where possible     Prefer temporary role credentials
+
+
+
+
+3. Why DevSecOps teams prefer roles
+Imagine your Jenkins server has to deploy an application to AWS.
+Bad approach
+Jenkins
+   |
+   | Permanent AWS access key stored in Jenkins
+   |
+   v
+AWS
+
+
+Potential risks:
+- Credentials leaked through logs.
+- Credentials accidentally committed.
+- Credentials exposed through pipeline variables.
+- Credentials copied to other systems.
+- Credentials remain valid until rotated or revoked.
+Better approach
+Jenkins
+   |
+   | Trusted identity / federation
+   |
+   v
+IAM Role
+   |
+   | Temporary credentials
+   |
+   v
+AWS resources
+
+
+This reduces reliance on long-lived secrets.
+
+For modern workloads, mechanisms such as IAM Roles for EC2, IAM Roles for Service Accounts (IRSA) on EKS, and federation with OIDC are particularly important.
+
+
+
+
+
+
+
+5. Role session duration
+Temporary credentials have an expiration.
+
+For role sessions, the permitted duration depends on the role's configuration and the method of assumption.
+- Default role session duration is generally one hour.
+- Configurable maximum session duration for roles is between 1 and 12 hours.
+- Some AWS services and credential mechanisms have their own session duration constraints.
+- Role chaining has additional duration limitations; chained role sessions are generally limited to one hour.
+Why this matters
+
+Shorter credential lifetimes reduce the period during which compromised temporary credentials may be usable, although they don't eliminate compromise risks.
+
+
+
+
+
+
+
+7. Security review of your lab
+What we accomplished
+- [x] Created a dedicated IAM user.
+- [x] Created an S3 read policy.
+- [x] Scoped access to a specific bucket.
+- [x] Tested permissions.
+- [x] Removed temporary bucket-discovery permission.
+- [x] Created an IAM role.
+- [x] Configured a trust policy.
+- [x] Granted the user permission to assume the specific role.
+- [x] Attached S3 permissions to the role.
+- [x] Switched roles through the AWS Console.
+- [x] Read the test object using the assumed role.
+- [x] Confirmed the upload was denied.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
