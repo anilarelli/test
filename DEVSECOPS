@@ -25816,6 +25816,143 @@ What we accomplished
 
 
 
+Lesson: IAM Privilege Escalation, iam:PassRole & Misconfiguration Analysis
+This lesson is about identifying how overly permissive IAM configurations can allow an identity to gain more access than intended.
+
+We'll approach this from a defensive cloud-security perspective: understand the risk, inspect permissions, identify dangerous combinations and remediate them in your AWS lab.
+
+
+
+
+
+
+2. Direct vs indirect privilege escalation
+Type	Example
+Direct	An identity has overly broad permissions such as unrestricted administrative actions
+Indirect	An identity can manipulate another service, role, policy or configuration to obtain additional access
+
+Indirect privilege escalation is particularly important in cloud security.
+
+
+
+
+3. iam:PassRole — one of the most misunderstood permissions
+iam:PassRole is not the same as sts:AssumeRole.
+
+These two permissions serve different purposes.
+Permission	Purpose
+sts:AssumeRole	Allows a principal to request a role session
+iam:PassRole	Allows a principal to pass an IAM role to an AWS service that uses that role
+
+Mental model
+- AssumeRole → I'm becoming a role session.
+- PassRole → I'm authorizing an AWS service to use a role on its behalf.
+
+
+
+
+Example: Application deployment
+Imagine a developer deploys an application to an AWS service.
+
+The application needs a role to access specific AWS resources. The deployment identity may need permission to pass that role to the service, while the service itself must be authorized to assume the role through the role's trust policy.
+
+There are separate authorization questions:
+1. Is the deploying identity permitted to pass this role?
+2. Does the role trust the appropriate AWS service?
+3. What permissions does the role itself have?
+4. Does the service or resource configuration constrain how the role is used?
+This is why iam:PassRole is security-sensitive.
+
+4. What does iam:PassRole look like in a policy?
+Consider a tightly scoped policy used by a deployment team.
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "PassOnlyApprovedRoleToLambda",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::123456789012:role/AppLambdaExecutionRole",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "lambda.amazonaws.com"
+        }
+      }
+    }
+  ]
+}
+
+
+This is an example of a restricted PassRole grant—not a general PassRole grant.
+Understand the policy
+Element							Meaning
+Action							iam:PassRole
+Resource						Only the specified role
+iam:PassedToService				Restricts the service to which the role may be passed
+lambda.amazonaws.com			Lambda service principal
+
+Why is this restriction valuable?
+Without adequate scope, an identity may be permitted to pass roles it shouldn't be able to delegate to AWS services.
+
+A secure design restricts:
+- Which roles — use specific role ARNs rather than *.
+- Which services — use iam:PassedToService where appropriate.
+- Which deployment identities — avoid granting the permission to broad user groups.
+- Role permissions — ensure the passed role itself has only necessary permissions.
+
+
+
+
+5. IAM permissions that deserve security review
+These permissions aren't inherently malicious or unsafe. They become risky when overly broad or combined with other permissions in an unintended way.
+Permission								Why review it
+iam:PassRole						Delegates a role to a service
+iam:CreatePolicy					Allows creation of permission policies
+iam:AttachRolePolicy				Changes permissions associated with roles
+iam:PutRolePolicy					Modifies role inline policies
+iam:CreateRole						Creates identities with potentially risky trust relationships
+iam:UpdateAssumeRolePolicy			Changes which principals a role trusts
+iam:CreateAccessKey					Creates long-term credentials for IAM users
+iam:AttachUserPolicy				Changes user permissions
+iam:PutUserPolicy					Modifies inline user permissions
+sts:AssumeRole						Enables role assumption when authorization conditions permit
+
+The presence of one of these actions alone doesn't establish a privilege escalation vulnerability. The resource scope, conditions, trust relationships and surrounding permissions determine the actual risk.
+
+
+
+
+
+6. IAM misconfiguration analysis — how a security engineer thinks
+When reviewing an IAM identity, don't just look at the attached policy and ask, "Is this AdministratorAccess?"
+
+Use a systematic review.
+IAM audit methodology
+1. Identify the principal — user, role or federated identity.
+2. Inventory all attached and applicable policies.
+3. Identify broad actions and wildcard resource scopes.
+4. Review role trust relationships.
+5. Review delegation permissions such as iam:PassRole.
+6. Review conditions, boundaries and organizational restrictions.
+7. Check whether unused permissions exist.
+8. Review access activity and credential exposure risks.
+9. Document findings and recommend least-privilege remediation.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
