@@ -26175,6 +26175,59 @@ Remember this simple distinction:
 
 
 
+iam:PassRole — authorizes delegation of a role to an AWS service.
+sts:AssumeRole — obtains temporary credentials for a role session.
+Trust policy — defines who can assume the role.
+
+
+
+
+
+Stage 10.2 — AWS VPC (Virtual Private Cloud) skipped 
+We'll start with networking fundamentals before creating anything in AWS.
+Lesson 1 — What is a VPC?
+A VPC is a logically isolated virtual network inside AWS where you deploy resources such as:
+- EC2 instances
+- RDS databases
+- Application Load Balancers
+- EKS clusters
+- Lambda functions connected to VPCs
+
+
+
+
+
+
+
+Stage 10.3 — AWS CloudTrail
+Lesson 1: Understanding CloudTrail for Security Monitoring
+CloudTrail is an AWS service that records activity performed in your AWS account through API calls and other supported events.
+
+From a cybersecurity perspective, think of CloudTrail as an audit trail for AWS activity.
+
+For example, suppose someone:
+- Creates an IAM user.
+- Attaches AdministratorAccess.
+- Changes an S3 bucket policy.
+- Disables security logging.
+- Assumes a privileged IAM role.
+- Terminates an EC2 instance.
+CloudTrail helps you investigate who performed the action, when it happened, and what API operation was involved
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
