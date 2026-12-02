@@ -26220,8 +26220,190 @@ CloudTrail helps you investigate who performed the action, when it happened, and
 
 
 
+Typical flow:
+1. An AWS identity or service performs an operation.
+2. AWS generates an event.
+3. CloudTrail records supported activity.
+4. Events can be stored in an S3 bucket.
+5. Events can be delivered to CloudWatch Logs or integrated with EventBridge for monitoring and alerting.
+2. Types of CloudTrail events
+There are three important event categories.
 
 
+Event								 category														What it records	Example
+Management events					Control-plane operations										Create IAM user, modify security group
+Data events							Operations on supported resources								S3 GetObject, Lambda Invoke
+Network activity					 events	Selected network-related API activity					VPC endpoint network activity
+
+
+
+
+
+
+A. Management events
+These record management operations on AWS resources.
+
+Examples:
+CreateUser
+AttachUserPolicy
+CreateRole
+PutRolePolicy
+AssumeRole
+DeleteTrail
+StopLogging
+
+
+These are especially important for detecting privilege escalation and suspicious configuration changes.
+
+
+
+
+
+
+B. Data events
+These capture resource-level operations.
+
+For S3, examples include:
+GetObject
+PutObject
+DeleteObject
+
+
+Important distinction: S3 object-level data events are not automatically included in ordinary CloudTrail Event History. You must configure the relevant data-event logging.
+C. Network activity events
+These provide visibility into selected network-related API activity, such as supported VPC endpoint operations. They are not a replacement for VPC Flow Logs.
+
+
+
+
+
+
+3. Management events: Read vs Write
+Management events can be classified as:
+Type	Examples
+Read-only	DescribeInstances, GetRole, ListUsers
+Write	CreateUser, DeleteRole, PutBucketPolicy
+
+Why is this useful?
+
+Imagine an attacker obtains AWS credentials.
+
+You might observe:
+- ListUsers — discovering IAM identities.
+- GetRole — inspecting role configurations.
+- CreateAccessKey — creating credentials.
+- AttachUserPolicy — changing permissions.
+The sequence of events can help an investigator understand the activity.
+
+
+
+
+
+
+4. Practical lab — Inspect CloudTrail Event History
+Let's inspect your actual AWS account.
+Step 1
+
+Open the AWS CloudTrail console:
+Open AWS CloudTrailStep 2
+
+Select Event history from the left navigation.
+
+Step 3
+
+Look at the events generated in your account.
+
+Step 4
+
+Search for these event names individually:
+- CreateUser
+- CreateRole
+- AttachUserPolicy
+- AssumeRole
+- PutRolePolicy
+
+You should be able to find some of the IAM activity generated during our previous labs, depending on the selected time range and region.
+
+
+
+5. Understand an individual CloudTrail event
+Open an event and inspect its JSON details.
+
+
+
+
+4. Understand CloudTrail's limitations
+This is important for security monitoring:
+- Event History provides the last 90 days of management events per AWS Region.
+- Event History does not provide S3 object-level data events.
+- Data events require explicit configuration.
+- CloudTrail records API activity, not every action performed inside an application.
+- A successful API event does not necessarily mean the overall application operation succeeded.
+For longer-term auditing, configure a CloudTrail trail that delivers events to a protected S3 bucket.
+
+
+
+
+
+Lesson 3 — Configure a CloudTrail trail
+So far, you’ve used Event History. Now we’ll configure a trail to retain audit logs beyond Event History’s 90-day window.
+
+
+
+What we'll build:
+1. A CloudTrail trail.
+2. An S3 bucket as the log destination.
+3. Management-event logging (read and write).
+4. Log file validation.
+5. A verification test to confirm events reach S3.
+We'll keep this console-based and avoid enabling unnecessary data events that could increase costs.
+
+
+
+Step 1: Open AWS Console → CloudTrail → Trails → Create trail.
+
+On the Create trail page, configure these settings:
+1. Trail name: DevSecOps-Lab-Trail
+2. Storage location: Create a new S3 bucket.
+3. S3 bucket name: Let AWS generate a unique name, or choose a globally unique name.
+4. Log file SSE-KMS encryption: Leave disabled for this lab to avoid additional KMS configuration and costs.
+5. Log file validation: Enable it.
+6. CloudWatch Logs: Leave disabled for now.
+7. Tags: Optional.
+Don't enable data events yet.
+
+Click Next and configure the event types:
+- Management events: Read and Write — enabled.
+- Data events: Disabled.
+- Network activity events: Disabled.
+Then create the trail.
+
+
+
+
+
+
+Step 2 — Verify trail configuration
+Open CloudTrail → Trails → DevSecOps-Lab-Trail.
+
+Check these three things:
+1. Logging status: It should show Logging.
+2. Management events: Read and Write should both be enabled.
+3. S3 bucket: Confirm the destination bucket name.
+Step 3 — Generate a test event
+1. Open IAM → Users.
+2. Select your lab user, devsecops-lab-user.
+3. Open the Permissions tab.
+4. View the attached policies.
+This generates an IAM API activity event that CloudTrail can record.
+Step 4 — Verify delivery
+Wait a few minutes, then open the S3 bucket configured for your trail.
+
+Navigate through:
+
+AWSLogs → YOUR_ACCOUNT_ID → CloudTrail → YOUR_REGION → YEAR → MONTH → DAY
+
+You should find a .json.gz log file. Download it, extract it, and search for ListAttachedUserPolicies or another IAM event generated by your console activity.
 
 
 
