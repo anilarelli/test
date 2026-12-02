@@ -25939,13 +25939,6 @@ IAM audit methodology
 9. Document findings and recommend least-privilege remediation.
 
 
-
-
-
-
-
-
-
 Let's forget the complicated policy for a moment. I'll explain iam:PassRole from the fundamentals, using a real DevSecOps example.
 1. First, understand the problem
 Imagine you have an application running on AWS Lambda.
@@ -26103,24 +26096,82 @@ But it does not authorize the developer to assign that role to a Lambda function
 
 For that, iam:PassRole is required.
 Remember this distinction
-Question	Permission
-Can I create Lambda?	lambda:CreateFunction
-Can I assign this role to Lambda?	iam:PassRole
-Can Lambda assume this role?	sts:AssumeRole
-Can Lambda read S3 objects?	s3:GetObject
+
+Question									Permission
+Can I create Lambda?						lambda:CreateFunction
+Can I assign this role to Lambda?			iam:PassRole
+Can Lambda assume this role?				sts:AssumeRole
+Can Lambda read S3 objects?					s3:GetObject
 
 One important detail: In normal Lambda execution, AWS handles the role assumption for the service. You don't need to give the developer sts:AssumeRole just so Lambda can use its execution role.
 
 
 
+You cannot replace iam:PassRole with sts:AssumeRole when assigning an execution role to Lambda.
+
+The reason is that you're performing two different operations.
+
+Let's look at what happens.
+Scenario: Assign LambdaExecutionRole to Lambda
+Step 1 — Developer configures Lambda
+
+The developer selects LambdaExecutionRole in the Lambda configuration.
+
+AWS checks:
+Does the developer have iam:PassRole
+permission for LambdaExecutionRole?
 
 
+If yes, the role can be passed, subject to the other required permissions and checks.
+
+Step 2 — Lambda starts executing
+
+Lambda needs credentials to access AWS resources.
+
+AWS checks the role's trust policy:
+{
+  "Effect": "Allow",
+  "Principal": {
+    "Service": "lambda.amazonaws.com"
+  },
+  "Action": "sts:AssumeRole"
+}
 
 
+Lambda is trusted to assume the role.
+
+Step 3 — Lambda accesses S3
+
+The role's permission policy allows:
+{
+  "Effect": "Allow",
+  "Action": "s3:GetObject",
+  "Resource": "arn:aws:s3:::company-data/*"
+}
 
 
+Lambda can now read the permitted S3 objects.
+Compare the two operations
+iam:PassRole
+Developer → Lambda
+
+Authorizes assigning the role to the service.
 
 
+sts:AssumeRole
+Lambda → IAM Role
+
+Allows Lambda to obtain temporary role credentials.
+
+
+What if you give the developer only sts:AssumeRole?
+The developer might be able to assume the role personally, if the trust policy permits it.
+
+But that does not authorize assigning the role to Lambda.
+
+Remember this simple distinction:
+- iam:PassRole = Give a role to a service.
+- sts:AssumeRole = Obtain temporary credentials by assuming a role.
 
 
 
