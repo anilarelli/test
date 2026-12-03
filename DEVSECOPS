@@ -26410,6 +26410,149 @@ You should find a .json.gz log file. Download it, extract it, and search for Lis
 
 
 
+Lesson 4 — CloudTrail security hardening
+Now let's understand how an attacker might try to hide AWS activity and how to detect it.
+
+Important events to monitor:
+CloudTrail event	Security significance
+StopLogging	Someone stopped trail logging
+DeleteTrail	Someone deleted a trail
+UpdateTrail	Someone modified trail configuration
+PutEventSelectors	Someone changed which events are recorded
+DeleteBucket	Someone attempted to delete the log bucket
+PutBucketPolicy	Someone modified S3 bucket permissions
+PutBucketLifecycle	Someone changed log-retention rules
+
+
+
+
+
+
+
+
+Lesson 4 — CloudTrail security hardening
+Now let's understand how an attacker might try to hide AWS activity and how to detect it.
+
+Important events to monitor:
+CloudTrail event	Security significance
+StopLogging	Someone stopped trail logging
+DeleteTrail	Someone deleted a trail
+UpdateTrail	Someone modified trail configuration
+PutEventSelectors	Someone changed which events are recorded
+DeleteBucket	Someone attempted to delete the log bucket
+PutBucketPolicy	Someone modified S3 bucket permissions
+PutBucketLifecycle	Someone changed log-retention rules
+
+Practical exercise
+Go to CloudTrail → Event history.
+
+Search for these events individually:
+1. UpdateTrail
+2. PutEventSelectors
+3. StopLogging
+4. DeleteTrail
+
+
+
+
+
+
+
+
+
+Lesson 5 — Detect suspicious activity with EventBridge
+CloudTrail records API activity. EventBridge can detect selected events and trigger an alert or automated response.
+
+We'll build a practical detection for someone attempting to stop CloudTrail logging.
+
+
+Step 1 — Create an SNS topic
+1. Open Amazon SNS → Topics.
+2. Select Create topic.
+3. Choose Standard.
+4. Name it DevSecOps-CloudTrail-Alerts.
+5. Create the topic.
+6. Open the topic and select Create subscription.
+7. Protocol: Email.
+8. Endpoint: your email address.
+9. Create the subscription.
+10. Open your inbox and confirm the subscription.
+Don't proceed until the email subscription is confirmed.
+
+Why SNS? EventBridge detects the event; SNS delivers the notification. This separates detection from notification.
+
+
+
+
+
+
+Great. Now connect EventBridge to SNS.
+Step 2 — Create an EventBridge rule
+1. Open Amazon EventBridge → Rules.
+2. Select the event bus default.
+3. Click Create rule.
+4. Configure:
+Setting	Value
+Name	Detect-CloudTrail-StopLogging
+Description	Detect attempts to stop CloudTrail logging
+Event bus	default
+Rule type	Rule with an event pattern
+
+5. Under Event pattern, choose Custom pattern (JSON editor).
+6. Paste this:
+{
+  "source": ["aws.cloudtrail"],
+  "detail-type": ["AWS API Call via CloudTrail"],
+  "detail": {
+    "eventSource": ["cloudtrail.amazonaws.com"],
+    "eventName": ["StopLogging"]
+  }
+}
+
+
+Understand the pattern:
+- source: Events originating from CloudTrail.
+- detail-type: AWS API calls recorded by CloudTrail.
+- eventSource: The AWS service receiving the API call.
+- eventName: The specific API operation we're detecting.
+7. Click Next.
+8. Under Target types, select AWS service.
+9. Select SNS topic as the target.
+10. Choose DevSecOps-CloudTrail-Alerts.
+11. Create the rule.
+Expected result
+ When a matching StopLogging API event is published, EventBridge sends a notification through SNS.
+
+
+
+
+
+
+
+Step 5 — Verify email delivery
+Let's test SNS independently without stopping CloudTrail:
+1. Open Amazon SNS → Topics.
+2. Select DevSecOps-CloudTrail-Alerts.
+3. Click Publish message.
+4. Subject: DevSecOps CloudTrail Alert Test
+5. Message: Testing SNS email delivery for the DevSecOps CloudTrail monitoring lab.
+6. Click Publish message.
+7. Check your inbox.
+This verifies SNS email delivery. It does not simulate a real StopLogging event or prove the complete EventBridge-to-SNS trigger path.
+CloudTrail progress
+You've completed:
+- Event History investigation
+- IAM activity detection
+- Trail creation and S3 log delivery
+- Log validation and security hardening
+- EventBridge detection rule
+- SNS notification configuration
+
+
+
+
+
+
 
 
 
