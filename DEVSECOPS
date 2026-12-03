@@ -26625,3 +26625,97 @@ Open your AWS Console:
 
 
 
+
+Advanced Lab 2 — Automated Security Group change detection
+Step 1 — Create an EventBridge rule
+Open Amazon EventBridge → Rules → Create rule.
+
+Configure:
+Setting	Value
+Name	Detect-SecurityGroup-Ingress-Changes
+Description	Detect changes to EC2 inbound Security Group rules
+Event bus	default
+Rule type	Rule with an event pattern
+
+Under Event pattern → Custom pattern (JSON editor), paste:
+{
+  "source": ["aws.ec2"],
+  "detail-type": ["AWS API Call via CloudTrail"],
+  "detail": {
+    "eventSource": ["ec2.amazonaws.com"],
+    "eventName": [
+      "AuthorizeSecurityGroupIngress",
+      "ModifySecurityGroupRules"
+    ]
+  }
+}
+
+
+
+
+
+Step 2 — Configure notification
+Choose:
+- Target type: AWS service
+- Target: SNS topic
+- Topic: DevSecOps-CloudTrail-Alerts
+Create the rule.
+Step 3 — Verify the configuration
+Confirm:
+- Rule status is Enabled.
+- Event pattern is valid.
+- SNS topic is selected as the target.
+
+
+
+
+
+
+
+2. Improve the notification
+Open:
+
+EventBridge → Rules → Detect-SecurityGroup-Ingress-Changes → Targets
+
+Edit the SNS target and look for Configure input.
+
+Choose Input transformer.
+
+Use these input paths:
+{
+  "event": "$.detail.eventName",
+  "time": "$.time",
+  "region": "$.region",
+  "account": "$.account",
+  "identity": "$.detail.userIdentity",
+  "sourceIP": "$.detail.sourceIPAddress",
+  "request": "$.detail.requestParameters"
+}
+
+
+Use this input template:
+{
+  "alert": "AWS Security Group modification detected",
+  "event": <event>,
+  "time": <time>,
+  "region": <region>,
+  "account": <account>,
+  "identity": <identity>,
+  "source_ip": <sourceIP>,
+  "request_parameters": <request>
+}
+
+
+Save the target configuration.
+
+This makes the notification more useful by including the actor, source IP, event name and requested changes.
+
+If your console doesn't offer Input Transformer for this target, don't change the rule; tell me what options it displays.
+
+
+
+
+
+
+
+
