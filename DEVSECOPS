@@ -102,6 +102,21 @@ Stage 10 — Cloud Security
 └── Security Hub                        ⏳
 
 
+Stage 11 — Terraform & Infrastructure as Code
+
+#	Topic	Practical learning
+1	Terraform fundamentals	Providers, resources, variables, outputs
+2	Terraform workflow	init, validate, plan, apply, destroy
+3	State management	State files, drift, remote state, locking
+4	Terraform modules	Build reusable modules
+5	AWS infrastructure	Provision IAM, S3, EC2 and Security Groups
+6	Terraform security	Least privilege, secrets, misconfigurations
+7	IaC security testing	Detect insecure infrastructure configurations
+8	CI/CD integration	Terraform plan, approval and apply
+9	Kubernetes infrastructure	Terraform for Kubernetes-related resources
+10	Advanced practices	Workspaces, lifecycle rules, dependency management
+
+
 
 
 🟢 Stage 0 — Infrastructure & DevSecOps Foundation ✅
@@ -26552,6 +26567,60 @@ You've completed:
 
 
 
+
+
+Stage 10.4 — AWS Security Groups
+
+
+Lesson 1 — Security Group fundamentals
+A Security Group (SG) is a stateful virtual firewall that controls traffic to and from AWS resources, such as EC2 instances and load balancers.
+
+
+
+
+1. How it works
+A Security Group has two types of rules:
+
+Rule					Purpose
+Inbound				Controls incoming traffic
+Outbound			Controls outgoing traffic
+
+Important properties:
+1. Security Groups are stateful: response traffic for an allowed connection is automatically permitted.
+2. Rules are allow-only; you cannot create explicit deny rules.
+3. Multiple rules can permit traffic.
+4. You can reference another Security Group as a traffic source or destination.
+5. Security Groups are associated with network interfaces, rather than being installed inside the operating system.
+
+
+
+
+
+
+2. Example: Web server
+Suppose an EC2 instance hosts an HTTPS application.
+
+Direction				Protocol		Port	Source/destination
+Inbound					TCP				443		0.0.0.0/0
+Inbound					TCP				22		Your trusted IP only
+Outbound				All				All		Default outbound rule (we'll harden this later)
+
+
+
+
+
+
+Practical Lab 1 — Inspect existing Security Groups
+Open your AWS Console:
+1. Navigate to EC2 → Network & Security → Security Groups.
+2. Select an existing Security Group.
+3. Open Inbound rules.
+4. Inspect Outbound rules.
+5. Look for any rule with:
+   - 0.0.0.0/0
+   - ::/0
+   - All traffic
+   - SSH or RDP exposed publicly
 
 
 
