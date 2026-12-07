@@ -26717,6 +26717,112 @@ If your console doesn't offer Input Transformer for this target, don't change th
 
 
 
+Lesson 7 — Security Group connection tracking
+
+
+This is particularly important when investigating unexpected network access and troubleshooting security changes.
+1. What is connection tracking?
+AWS Security Groups are stateful. AWS tracks permitted connections and automatically allows response traffic for those connections.
+
+Example:
+1. An EC2 instance initiates an HTTPS connection to a server.
+2. The outbound rule permits TCP 443.
+3. AWS tracks the connection.
+4. The response traffic is automatically permitted by connection tracking.
+You don't need a separate inbound rule just to permit the response traffic.
+2. Connection tracking and security implications
+Consider this scenario:
+
+An administrator removes an inbound SSH rule while an SSH connection is already established.
+
+Important: Removing a Security Group rule does not necessarily terminate existing tracked connections immediately. Existing connections can remain permitted through connection tracking until they expire or are otherwise terminated.
+
+This matters during incident response: removing a rule is not always sufficient to terminate an active attacker session.
+
+For immediate containment, consider terminating the affected instance's active sessions or isolating the workload using appropriate network controls.
+3. Tracked versus untracked connections
+AWS supports both tracked and untracked connection behaviour.
+Connection behaviour	Explanation
+Tracked	AWS maintains connection state
+Untracked	AWS does not maintain connection state for that traffic
+Connection timeout	Determines how long tracked connection state is retained
+
+Some configurations can result in untracked traffic, including certain permissive inbound and outbound rules. AWS also provides configurable connection tracking timeouts for supported instance types.
+4. Security engineering implications
+During an incident:
+- Don't assume removing a rule kills existing sessions.
+- Investigate active connections on the operating system.
+- Consider the impact of changing Security Groups on legitimate application traffic.
+- Understand connection tracking before troubleshooting intermittent connectivity.
+
+
+
+
+
+
+Lesson 8 — Cross-account Security Group referencing
+In enterprise AWS environments, different teams often use separate AWS accounts.
+
+For example:
+- Account A: Production application
+- Account B: Shared database services
+- Account C: Development and testing
+The security challenge is allowing approved workloads in one account to communicate with resources in another account without opening access broadly.
+1. How cross-account Security Group referencing works
+Suppose:
+AWS Account A — Application
+
+Web-SG
+
+Application EC2 instances
+
+Approved cross-account reference
+
+AWS Account B — Database
+
+DB-SG
+
+Allows TCP 3306 from Account A's Web-SG
+
+
+Instead of allowing database traffic from an entire IP range, the database Security Group can reference a specific Security Group in another account, where the supported network topology and AWS service configuration permit it.
+2. Supported scenarios and limitations
+Scenario	Supported?
+Same VPC	Yes
+VPC peering, same Region	Yes
+VPC peering, different AWS accounts, same Region	Yes
+VPC peering, different Regions	No SG reference; use CIDR rules
+Transit Gateway	Supported for inbound references under applicable SG referencing configuration
+
+AWS documents these restrictions in its Security Group rules documentation. 
+Amazon Virtual Private Cloud+1
+
+3. Cross-account reference format
+Suppose:
+- Account A ID: 111122223333
+- Account B ID: 444455556666
+- Application Security Group: sg-0abc123456789def0
+In Account B's database Security Group, the source reference can be:
+111122223333/sg-0abc123456789def0
+
+
+For example:
+Setting	Value
+Type	MySQL/Aurora
+Protocol	TCP
+Port	3306
+Source	111122223333/sg-0abc123456789def0
+
+The rule permits traffic from network interfaces associated with that referenced Security Group, subject to the supported connectivity and routing configuration. It does not copy the source Security Group's rules into the database Security Group. 
+Amazon Virtual Private Cloud+1
+
+4. Security risks to investigate
+Cross-account references introduce important trust-management considerations:
+1. Unintended trust: The source account might attach the referenced SG to additional workloads.
+2. Stale references: Deletion of a referenced SG or peering connection can leave stale rules.
+3. Excessive permissions: An overly broad source SG can expose sensitive services to unrelated workloads.
+4. Ownership ambiguity: The database account might not control who attaches the referenced SG to resources in the other account.
+AWS provides DescribeSecurityGroupReferences to identify cross-VPC references and help investigate dependencies.
 
 
 
@@ -26724,15 +26830,64 @@ If your console doesn't offer Input Transformer for this target, don't change th
 
 
 
+Lesson 9 — Stale Security Group rules and security auditing
+This is an important production security issue, particularly in environments with many AWS accounts, VPCs and application teams.
+1. What are stale Security Group rules?
+A stale Security Group rule is a rule that references a resource or connection that no longer exists or is no longer valid.
 
+Consider this example:
+- Application Security Group: App-SG
+- Database Security Group: DB-SG
+- Database allows TCP 3306 from App-SG.
+- Later, the application environment is deleted.
+The database rule may remain even though its original dependency is gone.
 
+Other examples include:
+- Security Group references associated with deleted VPC peering connections.
+- References to deleted Security Groups.
+- Old application access rules left behind after infrastructure migrations.
+Security risk: Stale rules increase configuration complexity, make audits harder and can conceal unintended access relationships.
+2. How to identify stale rules
+AWS provides a specific API:
 
+DescribeStaleSecurityGroups
 
+It identifies stale Security Group references associated with VPC peering connections.
 
+You can also inspect the relevant VPC peering connection in the AWS Console.
+Practical exercise
+1. Open VPC Console.
+2. Navigate to Peering connections.
+3. Select a peering connection, if you have one.
+4. Look for the option to manage or view stale Security Group rules.
+5. Review any reported stale references.
+If you don't have a peering connection, that's fine. Don't create one just for this exercise.
+3. Security audit methodology
+For a production Security Group audit, use this checklist:
+Audit area	What to investigate
+Public exposure	SSH, RDP and database ports
+SG references	Unnecessary trusted Security Groups
+Stale rules	Invalid or obsolete references
+SG reuse	Sensitive SGs attached to unrelated workloads
+Unused SGs	Security Groups with no active associations
+Administrative access	Who can modify SG rules?
+Change monitoring	CloudTrail and EventBridge alerts
+Rule ownership	Business justification and responsible team
 
+4. Important AWS APIs for security auditing
+API	Purpose
+DescribeSecurityGroups	Retrieve Security Group configurations
+DescribeSecurityGroupRules	Inspect individual rules
+DescribeNetworkInterfaces	Identify attached Security Groups
+DescribeStaleSecurityGroups	Identify stale references
+DescribeSecurityGroupReferences	Investigate cross-VPC references
 
-
-
+5. Security remediation principles
+- Remove obsolete rules after confirming dependencies.
+- Avoid deleting Security Groups without checking attached resources.
+- Maintain an owner and business justification for sensitive rules.
+- Review Security Group changes through CloudTrail.
+- Automate configuration compliance checks.
 
 
 
