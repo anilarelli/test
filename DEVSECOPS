@@ -26894,6 +26894,72 @@ DescribeSecurityGroupReferences	Investigate cross-VPC references
 
 
 
+Stage 10.5 — AWS Config
+
+
+
+AWS Config is a service for continuously monitoring, recording and evaluating AWS resource configurations.
+
+From a DevSecOps perspective, it helps answer:
+- Who changed an AWS resource's configuration?
+- What did the configuration look like before and after?
+- Does the resource comply with security policies?
+- Has infrastructure drifted from the approved configuration?
+
+
+
+
+Lesson 1 — AWS Config architecture
+
+
+Consider a Security Group that initially allows SSH only from your trusted IP.
+
+An administrator later changes it to allow SSH from 0.0.0.0/0.
+
+AWS Config can detect that the Security Group no longer complies with your security requirements.
+
+
+2. AWS Config vs CloudTrail
+
+This distinction is important.
+
+Capability							CloudTrail						AWS Config
+
+Records								 API activity					Yes	Not its primary purpose
+Tracks resource configuration		Not its primary purpose			Yes
+Configuration history				No								Yes
+Compliance evaluation				No								Yes
+Identifies who made an API call		Yes								Not its primary purpose
+Detects configuration drift			Limited							Yes
+
+
+
+Example:
+
+An administrator exposes SSH publicly.
+- CloudTrail tells you who executed the API request.
+- AWS Config evaluates whether the resulting Security Group configuration violates your rule.
+They complement each other.
+
+
+
+
+
+
+3. Core AWS Config components
+
+Component							Purpose
+
+Configuration Recorder				 Records resource configurations
+Delivery Channel				   	 Delivers configuration data to S3 and optionally SNS
+Configuration Items					 Snapshots of resource configurations
+Configuration History				Historical configuration records
+Config Rules						Evaluate compliance
+Conformance Packs					Group multiple compliance rules
+Remediation							Automatically or manually correct noncompliance
+
+
+
 
 
 
