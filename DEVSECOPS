@@ -26962,4 +26962,381 @@ Remediation							Automatically or manually correct noncompliance
 
 
 
+4. Practical Lab 1 — Enable AWS Config
+We'll begin with Security Group monitoring rather than recording every AWS resource unnecessarily.
+
+Important: AWS Config can incur charges for configuration items, rule evaluations and related services. We'll keep this lab narrowly scoped.
+
+Navigate to:
+
+AWS Console → AWS Config → Get started
+
+
+
+Configure the initial setup:
+1. Recording strategy: choose to record specific resource types, if that option is available.
+2. Resource types: select:
+   - AWS::EC2::SecurityGroup
+   - AWS::EC2::NetworkInterface
+   - AWS::EC2::Instance
+3. Recording frequency: continuous, if offered.
+4. S3 bucket: create a dedicated bucket for AWS Config.
+5. SNS delivery: leave disabled for now.
+6. IAM role: allow AWS Config to create its service-linked role or the recommended service role.
+
+
+
+
+
+AWS Config — Lesson 2: Verify configuration recording
+Step 1 — Check the recorder
+Open AWS Config → Settings (or Configuration recorder, depending on your console version).
+
+Verify:
+- Recorder status: Recording
+- Recording strategy: Specific resource types
+- Resource types include:
+  - AWS::EC2::SecurityGroup
+  - AWS::EC2::NetworkInterface
+  - AWS::EC2::Instance
+Step 2 — Check configuration history
+Open AWS Config → Resources.
+1. Filter by resource type: AWS::EC2::SecurityGroup.
+2. Select DevSecOps-Hardened-SG.
+3. Open its resource details.
+4. Look for its configuration and configuration timeline.
+You should be able to inspect the recorded Security Group configuration.
+
+If the resource history is not visible immediately, allow a few minutes for the first configuration recording.
+
+Lesson 3 — Create your first AWS Config compliance rule
+
+We'll detect publicly exposed SSH access.
+Step 1 — Add a managed rule
+1. Open AWS Config → Rules.
+2. Click Add rule.
+3. Choose Add AWS managed rule.
+4. Search for:
+restricted-ssh
+
+5. Select the managed rule named restricted-ssh.
+
+Step 2 — Configure the rule
+
+Setting	Value
+Rule name			restricted-ssh
+Resource type		AWS::EC2::SecurityGroup
+Trigger				Configuration changes
+Scope				Security Groups
+
+Leave the default rule parameters unchanged for this lab.
+
+Step 3 — Create the rule
+Click Next, review the configuration and select Add rule.
+
+AWS Config will evaluate the recorded Security Groups.
+
+
+
+
+
+
+
+Lesson 4: Custom AWS Config rules using Lambda
+
+
+1. Why do we need custom rules?
+AWS provides managed rules such as restricted-ssh, but organizations often have security requirements that aren't covered by those rules.
+
+
+Consider these requirements:
+- Production EC2 instances must have a specific tag.
+- EBS volumes must be encrypted.
+- Security Groups must not expose administrative ports publicly.
+- S3 buckets must have a specific naming or configuration policy.
+- EC2 instances must use approved instance types.
+You can implement these requirements using custom AWS Config rules.
+
+
+
+
+2. Architecture
+
+AWS resource
+EC2, S3, Security Group, etc.
+  |
+AWS Config
+Detects configuration changes or scheduled evaluations
+   |
+AWS Lambda
+Executes your custom security logic
+    |
+Evaluation result
+COMPLIANT vs NON_COMPLIANT
+
+
+
+
+3. How does it work?
+
+Let's use a real example.
+
+Security requirement: Every EC2 instance must have an Environment tag.
+
+Your Lambda function receives an AWS Config event containing resource configuration information.
+
+It checks whether the EC2 instance has:
+Environment = Production
+
+
+The function then reports its evaluation:
+- Tag exists and has an approved value → COMPLIANT
+- Tag missing or invalid → NON_COMPLIANT
+AWS Config stores the evaluation result.
+
+
+4. Important technical components
+
+Component					Responsibility
+AWS Config					Detects configuration changes and requests evaluation
+Lambda						Executes custom security logic
+Lambda execution role		Grants the function required permissions
+Lambda resource policy		Allows AWS Config to invoke Lambda
+PutEvaluations API			Returns compliance results to AWS Config
+
+
+Two permissions are especially important:
+- config:PutEvaluations — Lambda needs permission to submit evaluation results.
+- lambda:InvokeFunction — AWS Config needs permission to invoke your function.
+
+
+
+
+5. Practical Lab — Build your first custom security rule
+We'll create a Lambda function that checks whether an EC2 instance has an Environment tag.
+
+
+Our implementation will use:
+- AWS Lambda
+- Python
+- AWS Config
+- IAM execution role
+- Custom Config rule
+
+
+
+Step 1 — Create the Lambda function
+
+Open AWS Console → Lambda → Functions → Create function.
+
+Configure:
+Setting					Value
+Function name		DevSecOps-EC2-Tag-Compliance
+Runtime				Python 3.12, if available
+Architecture		x86_64
+Execution role		Create a new role with basic Lambda permissions
+
+
+
+
+Step 2 — Understand the evaluation event
+
+AWS Config invokes Lambda and sends an event containing information about the resource being evaluated.
+
+
+Important fields:
+
+Field					Purpose
+invokingEvent			Contains configuration change information
+ruleParameters			Custom parameters configured for the rule
+resultToken				Identifies the evaluation request
+eventLeftScope			Indicates whether the resource left the rule's scope
+messageType				Identifies the event type
+
+Lambda extracts the resource configuration, checks its tags and submits a compliance result using PutEvaluations.
+
+
+Step 3 — Add the Python implementation
+Open your Lambda function:
+
+Lambda → DevSecOps-EC2-Tag-Compliance → Code → lambda_function.py
+
+
+
+
+
+
+import json
+import boto3
+
+config = boto3.client("config")
+
+
+def lambda_handler(event, context):
+
+    print("Received event:", json.dumps(event))
+
+    invoking_event = json.loads(event["invokingEvent"])
+    configuration_item = invoking_event["configurationItem"]
+
+    resource_type = configuration_item["resourceType"]
+    resource_id = configuration_item["resourceId"]
+    tags = configuration_item.get("tags") or {}
+
+    result_token = event["resultToken"]
+
+    # Handle resources outside the rule's scope
+    if event.get("eventLeftScope", False):
+        compliance_type = "NOT_APPLICABLE"
+
+    # Handle deleted resources
+    elif configuration_item.get("configurationItemStatus") in [
+        "ResourceDeleted",
+        "ResourceNotRecorded"
+    ]:
+        compliance_type = "NOT_APPLICABLE"
+
+    # Only evaluate EC2 instances
+    elif resource_type != "AWS::EC2::Instance":
+        compliance_type = "NOT_APPLICABLE"
+
+    elif tags.get("Environment") in [
+        "Development",
+        "Testing",
+        "Production"
+    ]:
+        compliance_type = "COMPLIANT"
+
+    else:
+        compliance_type = "NON_COMPLIANT"
+
+    evaluation = {
+        "ComplianceResourceType": resource_type,
+        "ComplianceResourceId": resource_id,
+        "ComplianceType": compliance_type,
+        "OrderingTimestamp": configuration_item[
+            "configurationItemCaptureTime"
+        ]
+    }
+
+    config.put_evaluations(
+        Evaluations=[evaluation],
+        ResultToken=result_token
+    )
+
+    return {
+        "statusCode": 200,
+        "body": json.dumps({
+            "resource": resource_id,
+            "compliance": compliance_type
+        })
+    }
+
+
+
+
+
+
+Step 4 — Understand the code
+1. Read the incoming event
+invoking_event = json.loads(event["invokingEvent"])
+
+
+
+AWS Config sends the invocation event as a JSON string. We parse it into a Python dictionary.
+
+2. Extract resource information
+configuration_item = invoking_event.get("configurationItem", {})
+
+
+
+This contains the resource's recorded configuration.
+
+3. Evaluate the tags
+tags.get("Environment")
+
+
+
+We accept three values: Development, Testing and Production.
+
+4. Report the result
+config.put_evaluations(...)
+
+
+
+This sends the compliance result back to AWS Config.
+
+Step 5 — Save the function
+Click Deploy.
+
+
+
+
+
+This is our initial implementation. Before connecting it to AWS Config, we'll add:
+- Correct handling of scheduled versus configuration-change events.
+- Deleted-resource handling.
+- Error handling and evaluation validation.
+- Least-privilege IAM permissions.
+
+
+
+
+Step 7 — Configure Lambda IAM permissions
+Your Lambda execution role currently has basic Lambda execution permissions, primarily for CloudWatch Logs.
+
+It also needs permission to submit evaluation results to AWS Config.
+
+Navigate to:
+
+Lambda → Configuration → Permissions → Execution role
+
+Open the IAM role and add this inline policy:
+
+Policy name: DevSecOps-Config-PutEvaluations
+
+
+
+
+
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "SubmitConfigEvaluations",
+      "Effect": "Allow",
+      "Action": [
+        "config:PutEvaluations"
+      ],
+      "Resource": "*"
+    }
+  ]
+}
+
+
+Why is this permission needed?
+The responsibilities are different:
+- AWS Config invokes Lambda.
+- Lambda evaluates the resource.
+- Lambda calls config:PutEvaluations.
+- AWS Config receives the compliance result.
+The Lambda execution role authorizes the third step.
+
+Your task: Deploy the corrected code and attach the inline IAM policy. Don't create the AWS Config rule yet.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
