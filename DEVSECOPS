@@ -27458,4 +27458,96 @@ If you see an evaluation error, inspect Lambda → Monitor → View CloudWatch l
 
 
 
+One important distinction: a Lambda test can validate the code, but it cannot produce a genuine AWS Config compliance result unless AWS Config invokes it with a valid evaluation token.
+Step 1 — Check your Lambda function
+Open:
+
+Lambda → DevSecOps-EC2-Tag-Compliance → Test
+
+Create a test event named Config-EC2-Tag-Test.
+
+Use this event:
+{
+  "resultToken": "TEST",
+  "eventLeftScope": false,
+  "invokingEvent": "{\"configurationItem\":{\"resourceType\":\"AWS::EC2::Instance\",\"resourceId\":\"i-0123456789abcdef0\",\"configurationItemStatus\":\"OK\",\"configurationItemCaptureTime\":\"2026-12-08T10:00:00Z\",\"tags\":{\"Environment\":\"Production\"}}}"
+}
+
+
+Do not execute this test yet. The TEST result token is not valid for PutEvaluations, so the function will fail when it attempts to submit the result.
+
+
+
+
+
+Now we'll make the Lambda code independently testable without requiring an EC2 instance or a genuine AWS Config evaluation token.
+Step 11 — Separate compliance logic from AWS Config submission
+Replace your Lambda code with this version:
+import jsonimport boto3config = boto3.client("config")def evaluate_resource(configuration_item):    resource_type = configuration_item.get("resourceType")    tags = configuration_item.get("tags") or {}    if resource_type != "AWS::EC2::Instance":        return "NOT_APPLICABLE"    if tags.get("Environment") in [        "Development",        "Testing",        "Production"    ]:        return "COMPLIANT"    return "NON_COMPLIANT"def lambda_handler(event, context):    invoking_event = json.loads(event["invokingEvent"])    configuration_item = invoking_event["configurationItem"]    compliance_type = evaluate_resource(configuration_item)
+
+
+
+Click Deploy.
+Step 12 — Test the compliant scenario
+In Lambda → Test, use this event:
+
+{
+  "testMode": true,
+  "invokingEvent": "{\"configurationItem\":{\"resourceType\":\"AWS::EC2::Instance\",\"resourceId\":\"i-0123456789abcdef0\",\"configurationItemCaptureTime\":\"2026-12-08T10:00:00Z\",\"tags\":{\"Environment\":\"Production\"}}}"
+}
+
+
+
+Expected response:
+{
+  "resource": "i-0123456789abcdef0",
+  "compliance": "COMPLIANT"
+}
+
+
+Step 13 — Test the noncompliant scenario
+Change:
+"tags": {
+  "Environment": "Production"
+}
+
+
+to:
+"tags": {}
+
+
+Expected result:
+{
+  "resource": "i-0123456789abcdef0",
+  "compliance": "NON_COMPLIANT"
+}
+
+
+These are simulated resource evaluations, not actual EC2 or AWS Config findings.
+
+Complete both tests. Then we'll review the custom rule's limitations and decide how to validate genuine AWS Config integration without launching paid infrastructure.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
