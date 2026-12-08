@@ -27322,7 +27322,54 @@ The responsibilities are different:
 - AWS Config receives the compliance result.
 The Lambda execution role authorizes the third step.
 
-Your task: Deploy the corrected code and attach the inline IAM policy. Don't create the AWS Config rule yet.
+
+
+
+
+Step 8 — Allow AWS Config to invoke Lambda
+This is different from the IAM execution-role permission you just added.
+
+Remember the two directions:
+- Execution role: What Lambda is allowed to do.
+- Resource-based policy: Who is allowed to invoke Lambda.
+We now need to authorize AWS Config.
+Configure the Lambda resource-based policy
+1. Open Lambda → Functions → DevSecOps-EC2-Tag-Compliance.
+2. Go to Configuration → Permissions.
+3. Find Resource-based policy statements.
+4. Select Add permissions.
+5. Choose AWS service.
+
+
+
+
+
+Step 1 — Get your Lambda ARN
+Open:
+
+Lambda → Functions → DevSecOps-EC2-Tag-Compliance
+
+Copy the Function ARN displayed at the top.
+Step 2 — Add permission
+If the console is asking for Source ARN, don't enter a guessed value.
+
+For now, use:
+- Principal: config.amazonaws.com
+- Action: lambda:InvokeFunction
+- Source account: your AWS account ID
+- Source ARN: leave blank if optional.
+
+
+
+
+
+Use these settings:
+Field	Value
+Statement ID	AllowAWSConfigInvokeDevSecOpsLambda
+Principal	config.amazonaws.com
+Action	lambda:InvokeFunction
+Source account	Your AWS account ID
+Source ARN	Leave blank if optional
 
 
 
@@ -27330,6 +27377,78 @@ Your task: Deploy the corrected code and attach the inline IAM policy. Don't cre
 
 
 
+
+Step 9 — Create the custom AWS Config rule
+Now we'll connect the Lambda function to AWS Config.
+1. Open AWS Config → Rules.
+2. Select Add rule.
+3. Choose Create custom rule (not AWS managed rule).
+Configure the following:
+Setting	Value
+Rule name	DevSecOps-EC2-Environment-Tag-Check
+Description	Verify mandatory Environment tag on EC2 instances
+AWS Lambda function ARN	Select DevSecOps-EC2-Tag-Compliance
+Trigger type	Configuration changes
+Resource type	AWS::EC2::Instance
+Evaluation mode	Detective
+
+Leave rule parameters empty.
+4. Click Next.
+5. Review the configuration.
+6. Create the rule.
+
+
+
+
+
+What happens after creation?
+Evaluation workflow
+1. EC2 instance configuration changes.
+2. AWS Config detects the change.
+3. AWS Config invokes your Lambda function.
+4. Lambda checks the Environment tag.
+5. Lambda submits COMPLIANT or NON_COMPLIANT.
+
+
+
+
+
+
+Step 10 — Restrict Lambda invocation to your Config rule
+1. Copy the Config rule ARN
+Open:
+
+AWS Config → Rules → DevSecOps-EC2-Environment-Tag-Check
+
+Open the rule details and copy its ARN.
+2. Add restricted Lambda permission
+Navigate to:
+
+Lambda → DevSecOps-EC2-Tag-Compliance → Configuration → Permissions → Resource-based policy
+
+Add another permission:
+Field	Value
+Statement ID	AllowSpecificConfigRule
+Principal	config.amazonaws.com
+Action	lambda:InvokeFunction
+Source account	Your AWS account ID
+Source ARN	The Config rule ARN you copied
+
+Save it.
+
+Security reason: Previously, we allowed the AWS Config service principal from your account without restricting it to a particular rule. This additional permission limits invocation to the specific rule.
+
+After confirming the new permission works, remove the earlier broader permission statement, AllowAWSConfigInvokeDevSecOpsLambda.
+3. Verify compliance evaluation
+Return to:
+
+AWS Config → Rules → DevSecOps-EC2-Environment-Tag-Check
+
+Check:
+- Evaluation status
+- Compliance status
+- Evaluation results
+If you see an evaluation error, inspect Lambda → Monitor → View CloudWatch logs.
 
 
 
