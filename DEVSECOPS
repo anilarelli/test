@@ -27532,7 +27532,52 @@ Complete both tests. Then we'll review the custom rule's limitations and decide 
 
 
 
+Lesson 5: Conformance Packs
 
+
+
+A Conformance Pack is a collection of AWS Config rules and remediation actions grouped together to evaluate resources against a security or compliance standard.
+
+Instead of creating and managing individual rules separately, you can deploy a collection of controls together.
+
+
+Example: DevSecOps security baseline
+AWS Config Conformance Pack
+EC2 security
+- Restrict public SSH
+- Require approved instance configurations
+
+S3 security
+- Require encryption
+- Restrict public access
+
+IAM security
+- Check password policies
+- Detect risky configurations
+
+Compliance reporting
+- Compliant resources
+- Noncompliant resources
+- Compliance summary
+
+
+
+
+
+2. Why is this useful in DevSecOps?
+Imagine your organization manages 200 AWS resources.
+
+You need to enforce security requirements consistently across development, testing and production.
+
+Without Conformance Packs:
+- Teams configure rules individually.
+- Security controls can become inconsistent.
+- Auditing becomes difficult.
+With Conformance Packs:
+- Deploy a standard set of controls.
+- Evaluate resource compliance centrally.
+- Track noncompliant resources.
+- Reuse the same baseline across accounts and Regions.
 
 
 
