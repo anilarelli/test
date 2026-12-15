@@ -27584,6 +27584,233 @@ With Conformance Packs:
 
 
 
+3. Practical Lab — Deploy a Conformance Pack
+Open AWS Config → Conformance Packs.
+1. Select Deploy conformance pack.
+2. Choose an AWS sample template.
+3. Look for a security-focused sample, such as an operational best-practices or security baseline pack.
+4. Give it this name:
+DevSecOps-Security-Baseline
+5. Review the rules included in the template.
+6. Check the estimated charges and resource coverage before deployment.
+Important: Sample packs can contain many rules and increase AWS Config evaluation costs. Don't deploy a large pack blindly. Review its contents first.
+
+
+
+
+
+
+4. What to inspect after deployment
+Once deployed, examine:
+- Number of rules.
+- Compliance status.
+- Noncompliant resources.
+- Evaluation errors.
+- Rules that don't apply to your account.
+You don't need to make every rule compliant during this exercise.
+
+
+
+
+
+
+
+Lesson 6: Systems Manager Automation
+The goal is to understand how AWS can automatically remediate a noncompliant resource.
+1. What is Systems Manager Automation?
+AWS Systems Manager Automation lets you execute predefined workflows called Automation Runbooks.
+
+A runbook contains a sequence of steps that can perform actions such as:
+- Modify an EC2 instance.
+- Change Security Group configurations.
+- Stop or restart an instance.
+- Apply security configurations.
+- Execute AWS API operations.
+- Run scripts through supported Systems Manager integrations.
+
+
+
+
+
+How automated remediation works
+Consider an EC2 Security Group exposing SSH publicly.
+
+
+						AWS Config						
+						Detects public SSH exposure
+								|
+						Remediation configuration						
+						Associates a corrective action
+								|
+						Systems Manager Automation
+						Executes the selected runbook
+								|
+						AWS resource						
+						Security configuration corrected
+
+
+
+
+
+
+
+3. Important concepts
+
+
+Component							Responsibility
+
+AWS Config rule						Identifies noncompliance
+Remediation configuration			Connects the rule to corrective action
+Automation runbook					Defines the remediation steps
+Automation execution role			Provides permissions to perform actions
+Execution history					Records execution results
+
+
+
+
+
+4. Automatic vs manual remediation
+
+Automatic remediation
+
+- Starts automatically when AWS Config detects noncompliance.
+- Useful for predictable, low-risk corrections.
+- Requires carefully scoped permissions and safeguards.
+
+Manual remediation
+
+- An administrator initiates the corrective action.
+- Useful for production changes requiring approval.
+- Reduces the risk of unintended changes.
+
+
+
+
+
+
+
+
+
+5. Practical exercise — Explore Automation runbooks
+Open Systems Manager → Automation → Runbooks.
+
+Search for:
+
+AWS-DisablePublicAccessForSecurityGroup
+
+If this exact runbook isn't available in your Region, don't substitute another one yet.
+
+Open its details and inspect:
+1. Runbook description.
+2. Parameters.
+3. Automation steps.
+4. Required IAM permissions.
+5. Whether it supports approval or other safeguards.
+
+
+
+
+
+Lesson 6 — Runbook security analysis
+Open AWS-DisablePublicAccessForSecurityGroup.
+
+Review these five areas:
+1. Description — What security issue does it remediate?
+2. Parameters — Does it require a Security Group ID?
+3. Automation steps — Which AWS API operations does it execute?
+4. IAM permissions — What permissions does the execution role need?
+5. Failure handling — What happens if remediation fails?
+Important security consideration
+Automatically removing public access can disrupt legitimate services. A production remediation workflow should include safeguards such as approval, resource validation, logging and rollback planning.
+
+
+
+
+
+
+
+
+
+
+
+Lesson 7: Automated remediation security design
+
+
+Before moving on, understand these production practices:
+
+Control												Why it matters
+
+Least-privilege execution role					Prevent excessive remediation permissions
+Manual approval									Prevent unintended production changes
+Resource validation								Ensure the correct resource is modified
+CloudTrail logging								Maintain an audit trail
+Error handling									Handle failed remediation safely
+Rollback strategy								Recover from incorrect changes
+Retry controls									Prevent repeated failed executions
+
+Important DevSecOps principle
+
+Not every noncompliant resource should be automatically remediated.
+
+For example, removing public access from a production Security Group without understanding its dependencies could cause an application outage.
+
+Use automatic remediation for predictable, low-risk changes. Use approval workflows for sensitive production changes.
+
+
+
+
+
+
+
+
+
+Next: Stage 10.6 — Amazon EKS Security
+This is a major topic for your DevSecOps transition.
+
+We'll cover:
+1. EKS architecture and control plane security.
+2. Authentication and authorization.
+3. EKS access entries and Kubernetes RBAC.
+4. Pod security and workload isolation.
+5. Secrets management.
+6. EKS audit logging.
+7. Network and API endpoint security.
+8. Container image and workload security.
+9. EKS threat scenarios and incident investigation.
+We'll build on your existing Kubernetes knowledge rather than repeat completed RBAC, Network Policies, Falco or Kubernetes security benchmark lessons.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
