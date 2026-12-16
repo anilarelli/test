@@ -27764,7 +27764,7 @@ Use automatic remediation for predictable, low-risk changes. Use approval workfl
 
 
 
-Next: Stage 10.6 — Amazon EKS Security
+Stage 10.6 — Amazon EKS Security
 This is a major topic for your DevSecOps transition.
 
 We'll cover:
@@ -27785,6 +27785,36 @@ We'll build on your existing Kubernetes knowledge rather than repeat completed R
 
 
 
+Lesson 1 — EKS architecture and security boundaries
+
+1. What is Amazon EKS?
+Amazon Elastic Kubernetes Service (EKS) is AWS's managed Kubernetes service.
+
+AWS manages the Kubernetes control plane, while you manage your worker infrastructure and workloads, depending on the compute model you choose.
+
+
+
+
+
+
+3. EKS security boundaries
+There are four important security boundaries:
+
+A. AWS account boundary
+
+Controls who can create, modify and delete EKS clusters through AWS IAM.
+
+B. Kubernetes API boundary
+
+Controls who can authenticate to the Kubernetes API and which operations they can perform.
+
+C. Node boundary
+
+Protects worker nodes, their operating systems, kubelet and container runtime.
+
+D. Workload boundary
+
+Protects individual applications, containers, secrets and service accounts.
 
 
 
@@ -27794,23 +27824,25 @@ We'll build on your existing Kubernetes knowledge rather than repeat completed R
 
 
 
+4. Important distinction: IAM vs Kubernetes RBAC
+
+This is particularly important in EKS.
+
+IAM												Kubernetes RBAC
+
+Authenticates AWS identities to EKS				Authorizes Kubernetes API operations
+Controls AWS service access						Controls Kubernetes resource access
+Uses IAM users and roles						Uses Roles, ClusterRoles and bindings
+AWS identity policies							Kubernetes authorization policies
 
 
 
 
+Example:
 
+An IAM role may be allowed to authenticate to an EKS cluster but still have no permission to list Kubernetes pods.
 
-
-
-
-
-
-
-
-
-
-
-
+Authentication does not automatically mean authorization.
 
 
 
