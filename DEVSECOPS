@@ -27852,7 +27852,137 @@ You should understand these three concepts:
 - EKS access entries: Modern method for associating IAM identities with cluster access.
 - EKS access policies: AWS-managed Kubernetes access permissions associated with access entries.
 - Kubernetes RBAC: Fine-grained authorization using Kubernetes roles and bindings.
-We'll examine these in depth in the next lessons.
+
+
+
+
+Learning sequence for EKS Security
+1. EKS architecture and security boundaries — current
+2. IAM authentication and EKS access entries
+3. Kubernetes RBAC integration with EKS
+4. EKS cluster endpoint security
+5. Worker node and node-group security
+6. Pod security and workload isolation
+7. Secrets management
+8. EKS audit logging and CloudTrail
+9. EKS threat scenarios and incident investigation
+
+
+
+
+
+
+
+Lesson 2: IAM authentication and EKS Access Entries
+This is one of the most important EKS security topics.
+
+
+
+
+
+1. How IAM authentication works in EKS
+
+Suppose an administrator wants to access an EKS cluster.
+
+				The authentication flow is:
+
+
+							IAM User / IAM Role							
+							AWS identity
+								|
+							Requests EKS authentication token
+							
+							AWS IAM Authenticator
+							Validates AWS identity
+								|
+							EKS Access Entry					
+							Maps IAM identity to cluster access
+								|
+							Kubernetes Authorization					
+							EKS access policy or Kubernetes RBAC
+
+
+
+
+
+
+
+2. What are EKS Access Entries?
+Access Entries are the modern mechanism for granting IAM users and roles access to an EKS cluster.
+
+They allow you to associate an IAM principal with cluster permissions.
+
+For example:
+
+IAM principal					Intended access
+
+DevOpsAdminRole				Cluster administration
+DeveloperRole				Application namespace access
+SecurityAuditRole			Read-only security inspection
+CICDRole					Deployment permissions
+
+
+
+
+
+
+
+3. Access Entry types
+
+EKS supports these principal types:
+- STANDARD
+- EC2_LINUX
+- EC2_WINDOWS
+- FARGATE_LINUX
+- EC2
+The appropriate type depends on the identity and compute integration.
+
+For human administrators and developer IAM roles, STANDARD is commonly used.
+
+
+
+
+
+
+Lesson 3: EKS Access Policies vs Kubernetes RBAC
+This is a critical distinction for securing production EKS clusters.
+1. Two authorization mechanisms
+EKS supports two ways to authorize IAM identities:
+
+Option A — EKS Access Policies
+
+AWS-managed policies that grant Kubernetes permissions through EKS Access Entries.
+
+Examples:
+- AmazonEKSClusterAdminPolicy
+- AmazonEKSAdminPolicy
+- AmazonEKSEditPolicy
+- AmazonEKSViewPolicy
+Option B — Kubernetes RBAC
+
+Native Kubernetes authorization using:
+- Role
+- ClusterRole
+- RoleBinding
+- ClusterRoleBinding
+You already know Kubernetes RBAC, so we'll focus on how it integrates with EKS.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
