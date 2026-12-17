@@ -27847,7 +27847,12 @@ Authentication does not automatically mean authorization.
 
 
 
-
+5. EKS authentication mechanisms
+You should understand these three concepts:
+- EKS access entries: Modern method for associating IAM identities with cluster access.
+- EKS access policies: AWS-managed Kubernetes access permissions associated with access entries.
+- Kubernetes RBAC: Fine-grained authorization using Kubernetes roles and bindings.
+We'll examine these in depth in the next lessons.
 
 
 
