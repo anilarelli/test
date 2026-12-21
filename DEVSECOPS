@@ -27969,6 +27969,40 @@ You already know Kubernetes RBAC, so we'll focus on how it integrates with EKS.
 
 
 
+3. Real-world security scenario
+Imagine your organization has three teams:
+Team	Required access
+Platform team	Cluster administration
+Developers	Deploy applications in their namespace
+Security team	Read-only cluster inspection
+A poor design would grant every team AmazonEKSClusterAdminPolicy.
+
+
+
+
+
+4. Important security consideration
+
+Don't confuse these two:
+
+- IAM authorization to access an EKS cluster.
+- Kubernetes authorization to perform operations within that cluster.
+A user can successfully authenticate but still receive:
+Error from server (Forbidden):
+pods is forbidden
+
+
+This is an authorization failure, not necessarily an authentication failure.
+
+
+
+
+
+
+Lesson 4: EKS Cluster Endpoint Security
+
+
+
 
 
 
