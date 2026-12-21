@@ -28106,6 +28106,439 @@ From a security perspective, a compromised worker node can expose:
 
 
 
+Component					Security responsibility
+	
+EC2 instance				Underlying compute security
+Node IAM role				AWS permissions available to the node
+Kubelet						Communicates with Kubernetes API server
+Container runtime			Runs container workloads
+Launch template				Defines instance configuration
+Managed node group			Manages worker node lifecycle
+
+
+
+
+
+
+
+2. Node IAM role — a critical security boundary
+Every EC2 worker node needs an IAM role for certain AWS operations.
+
+Common permissions include:
+- AmazonEKSWorkerNodePolicy
+- AmazonEC2ContainerRegistryPullOnly
+- AmazonEKS_CNI_Policy (where applicable, depending on the networking configuration)
+The exact permissions depend on your cluster configuration.
+
+Security risk: If you attach AdministratorAccess to a node IAM role, a compromised workload that obtains node credentials may gain excessive AWS permissions.
+
+A node role should never be treated as an application role.
+
+
+
+
+
+3. Node role vs. application role
+Consider an application running inside a pod that needs access to an S3 bucket.
+
+Bad design:
+EC2 Worker Node
+    |
+    | Node IAM Role
+    | S3 Full Access
+    |
+    +-- Pod A
+    +-- Pod B
+    +-- Pod C
+
+
+The node role has S3 access that may be unnecessary for every workload on that node.
+
+Better design:
+EC2 Worker Node
+    |
+    | Minimal Node IAM Role
+    |
+    +-- Pod A → Dedicated IAM Role → S3 Read
+    |
+    +-- Pod B → No S3 Permission
+    |
+    +-- Pod C → Different IAM Role
+
+
+This is where IRSA (IAM Roles for Service Accounts) becomes important. We'll cover it in a dedicated lesson.
+
+
+
+
+
+
+4. Instance Metadata Service (IMDS) risks
+EC2 instances expose instance metadata through a special endpoint:
+http://169.254.169.254
+
+
+Metadata can contain information about the EC2 instance, including temporary IAM role credentials when an instance profile is attached.
+
+A compromised pod might attempt to access the node's metadata endpoint.
+
+If it obtains node credentials, it may inherit the node role's AWS permissions.
+
+
+
+
+
+
+
+
+5. Node group security review
+When auditing an EKS managed node group, inspect:
+Area	What to verify
+IAM role	No unnecessary administrative permissions
+Instance type	Appropriate for workload requirements
+AMI	Supported and regularly updated
+IMDS	IMDSv2 required
+SSH access	Disabled or tightly restricted
+Security Groups	No unnecessary inbound access
+Node updates	Security patches applied
+Workload permissions	Applications don't depend on broad node permissions
+
+
+
+
+
+
+6. Practical inspection — no infrastructure changes
+If you have an existing EKS cluster:
+1. Open AWS Console → EKS → Clusters.
+2. Select the cluster.
+3. Open Compute.
+4. Select a managed node group.
+5. Inspect its IAM role, instance type, AMI type, and scaling configuration.
+6. Open the associated EC2 launch template, if one is configured.
+7. Inspect the instance metadata options and SSH configuration.
+
+
+
+
+
+
+Lesson 6: Pod Security and Workload Isolation
+A compromised pod should not automatically become a compromised worker node or the entire cluster.
+
+The objective is to limit what a container can access, execute, modify, and communicate with.
+1. Understand the pod security boundary
+A container shares the worker node's Linux kernel. It is isolated using mechanisms such as namespaces, cgroups, Linux capabilities, and security policies.
+
+This means a container is not equivalent to a virtual machine.
+
+
+
+
+
+
+
+The most important security areas are:
+- Container privileges
+- Linux capabilities
+- Host namespace sharing
+- Filesystem permissions
+- Service account permissions
+- Pod Security Standards
+
+
+
+
+
+
+
+
+
+2. Privileged containers
+Consider this configuration:
+securityContext:
+  privileged: true
+
+
+A privileged container receives extensive capabilities on the host and significantly weakens container isolation.
+
+Potential consequences include:
+- Access to host devices.
+- Increased ability to interact with the host kernel.
+- Potential container escape opportunities.
+- Greater impact if the application is compromised.
+Security recommendation: Avoid privileged containers unless there is a documented operational requirement.
+
+
+
+
+
+
+
+3. Linux capabilities
+Linux capabilities divide traditional root privileges into smaller permissions.
+
+For example:
+Capability	Purpose
+CAP_SYS_ADMIN	Broad system administration operations
+CAP_NET_ADMIN	Network configuration
+CAP_SYS_PTRACE	Process tracing
+CAP_NET_RAW	Raw network sockets
+CAP_CHOWN	Change file ownership
+
+
+
+
+
+
+
+
+
+A common mistake is running every container as root with unnecessary capabilities.
+
+A hardened configuration:
+securityContext:
+  allowPrivilegeEscalation: false
+  runAsNonRoot: true
+  runAsUser: 10001
+  capabilities:
+    drop:
+      - ALL
+  seccompProfile:
+    type: RuntimeDefault
+
+
+This configuration:
+- Prevents privilege escalation through mechanisms such as setuid.
+- Runs the process as a non-root user.
+- Drops unnecessary Linux capabilities.
+- Uses the container runtime's default seccomp profile.
+Note: The image must support running as the specified non-root user.
+
+
+
+
+
+
+
+
+4. Host namespace sharing
+Kubernetes allows pods to share certain host namespaces.
+
+Dangerous examples:
+hostPID: true
+hostNetwork: true
+hostIPC: true
+
+
+Setting	Risk
+hostPID	Processes on the host may become visible
+hostNetwork	Pod shares the host network namespace
+hostIPC	Pod shares host IPC resources
+These settings can weaken isolation and should be avoided unless necessary.
+5. Filesystem hardening
+A compromised application should not be able to modify its container filesystem unnecessarily.
+
+Use:
+securityContext:
+  readOnlyRootFilesystem: true
+
+
+For applications that need temporary writable storage, mount a dedicated volume.
+
+Example:
+volumeMounts:
+  - name: tmp
+    mountPath: /tmp
+
+volumes:
+  - name: tmp
+    emptyDir: {}
+
+
+This allows temporary writes while keeping the container root filesystem read-only.
+
+
+
+
+
+
+6. Pod Security Standards (PSS)
+Kubernetes defines three security profiles:
+Profile	Meaning
+Privileged	Unrestricted; intended for trusted workloads
+Baseline	Prevents known privilege escalations
+Restricted	Strong security controls and minimal privileges
+For production application namespaces, Restricted is a good target where workload compatibility permits.
+
+Example namespace enforcement:
+kubectl label namespace production \
+  pod-security.kubernetes.io/enforce=restricted \
+  --overwrite
+
+
+This enforces the Restricted Pod Security Standard for new pod admissions in that namespace.
+
+
+
+
+
+
+Practical exercise — inspect an existing workload
+Run these commands against your existing Kubernetes lab or EKS cluster:
+kubectl get pods -A
+
+
+Choose an application pod, then:
+kubectl get pod <pod-name> -n <namespace> -o yaml
+
+
+Inspect its securityContext, hostPID, hostNetwork, hostIPC, volumes, and serviceAccountName
+
+
+
+
+
+
+Lesson 7: Secrets Management
+Kubernetes applications frequently need credentials such as:
+- Database usernames and passwords
+- API keys
+- OAuth client secrets
+- TLS certificates
+- AWS credentials
+The security challenge is ensuring that these secrets are accessible only to the workloads and identities that need them.
+1. Kubernetes Secrets — what they actually provide
+A Kubernetes Secret stores sensitive configuration data.
+
+Example:
+apiVersion: v1
+kind: Secret
+metadata:
+  name: database-secret
+  namespace: production
+type: Opaque
+stringData:
+  DB_USERNAME: appuser
+  DB_PASSWORD: ExamplePassword123
+
+
+Apply it:
+kubectl apply -f database-secret.yaml
+
+
+Reference it from a pod:
+env:
+  - name: DB_USERNAME
+    valueFrom:
+      secretKeyRef:
+        name: database-secret
+        key: DB_USERNAME
+
+
+Important security distinction: Kubernetes Secrets are not automatically encrypted simply because they are Base64-encoded.
+
+Base64 is encoding, not encryption.
+2. Major Kubernetes Secret risks
+Risk	Security impact
+Secrets committed to Git	Credentials exposed to repository users
+Excessive RBAC access	Unauthorized users can retrieve secrets
+Unencrypted etcd storage	Secrets exposed if the datastore is compromised
+Environment variables	Secrets may leak through diagnostics or process inspection
+Logs	Applications may accidentally print credentials
+Backup exposure	Secrets may be exposed through unprotected backups
+A user with permission to create pods in a namespace may also be able to indirectly access Secrets in that namespace by creating a pod that mounts them. Therefore, restricting Secret access alone is not always sufficient.
+
+
+3. Encryption at rest using AWS KMS
+EKS supports Kubernetes Secrets encryption at rest using AWS KMS.
+
+
+
+
+
+
+
+1. A Kubernetes Secret is submitted to the API server.
+2. The configured encryption mechanism protects the Secret before storage.
+3. The encrypted data is stored in the cluster's datastore.
+4. When an authorized application requests the Secret, the API server decrypts it.
+5. Kubernetes returns the Secret to the authorized consumer.
+Important: Encryption at rest does not prevent an authorized but compromised workload or overly privileged identity from reading a Secret.
+
+Also distinguish the EKS encryption features available for your cluster version and configuration. Newer EKS configurations may use different default encryption mechanisms; don't assume every cluster requires the same KMS setup.
+
+
+
+
+
+4. AWS Secrets Manager integration
+For production workloads, AWS Secrets Manager can hold application credentials outside Kubernetes manifests.
+
+
+
+
+Benefits:
+- Centralized secret storage.
+- Secret rotation capabilities.
+- IAM-based access control.
+- Reduced need to store credentials directly in Git.
+- Integration with AWS auditing.
+Two important approaches:
+
+A. Secrets Store CSI Driver
+
+Mounts secrets from an external provider into a pod as files.
+
+B. External Secrets Operator
+
+Synchronizes external secrets into Kubernetes Secret objects.
+
+Remember: synchronizing a secret into a Kubernetes Secret means it still needs appropriate Kubernetes storage and access controls.
+5. IRSA vs EKS Pod Identity
+Both approaches allow workloads to obtain AWS permissions without embedding long-lived AWS access keys in application code.
+Feature	IRSA	EKS Pod Identity
+Identity association	IAM role linked to Kubernetes service account through OIDC	IAM role associated with a Kubernetes service account
+Credential delivery	Web identity token and STS	EKS Pod Identity Agent and AWS credentials
+Main purpose	Workload-specific AWS access	Workload-specific AWS access
+Long-lived keys in pods	Not required	Not required
+We'll cover IRSA separately in the next major roadmap section.
+6. Practical security assessment
+For an existing cluster, inspect Secret permissions:
+kubectl auth can-i get secrets \
+  --as=<user-or-service-account> \
+  -n production
+
+
+List Secrets without exposing their values:
+kubectl get secrets -n production
+
+
+Inspect encryption configuration from the EKS Console:
+1. Open EKS.
+2. Select your cluster.
+3. Review the cluster's encryption configuration.
+4. Identify whether Secrets encryption is configured and which key or mechanism is used.
+Never run kubectl get secret -o yaml on production secrets just to inspect them; that can expose their values in terminal history or logs.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
