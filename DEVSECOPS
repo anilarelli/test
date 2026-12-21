@@ -28503,6 +28503,8 @@ Credential delivery	Web identity token and STS	EKS Pod Identity Agent and AWS cr
 Main purpose	Workload-specific AWS access	Workload-specific AWS access
 Long-lived keys in pods	Not required	Not required
 We'll cover IRSA separately in the next major roadmap section.
+
+
 6. Practical security assessment
 For an existing cluster, inspect Secret permissions:
 kubectl auth can-i get secrets \
@@ -28526,6 +28528,16 @@ Never run kubectl get secret -o yaml on production secrets just to inspect them;
 
 
 
+7. Production security checklist
+- [ ] No hardcoded secrets in Git.
+- [ ] No unnecessary Secret read permissions.
+- [ ] Restrict pod creation permissions.
+- [ ] Enable appropriate encryption at rest.
+- [ ] Use AWS Secrets Manager for suitable application secrets.
+- [x] Use IRSA or EKS Pod Identity for AWS access.
+- [ ] Rotate credentials.
+- [ ] Prevent secrets from appearing in logs.
+- [ ] Protect backups and CI/CD artifacts.
 
 
 
@@ -28533,13 +28545,122 @@ Never run kubectl get secret -o yaml on production secrets just to inspect them;
 
 
 
+Lesson 8 — Audit Logging and CloudTrail
+
+This lesson focuses on investigating who did what, when, and through which identity in an EKS environment.
+
+
+1. Two different audit sources
+
+EKS security investigations often require both Kubernetes audit logs and AWS CloudTrail.
+
+	Feature				Kubernetes audit logs										AWS CloudTrail
+
+Tracks					Kubernetes API activity										AWS API activity
+Identity				Kubernetes user / IAM identity mapped to the request		AWS IAM principal
+Examples				Create pod, delete deployment, modify RoleBinding			Create cluster, update cluster, change access entry
+Primary purpose			Investigate activity inside Kubernetes						Investigate AWS control-plane activity
+
+
+They complement each other; neither replaces the other.
+
+
+
+
+2. EKS control plane logging
+
+EKS provides five control plane log types:
+
+Log type				What it records
+api						API server activity
+audit					Kubernetes API audit events
+authenticator			Authentication attempts and identity mapping
+controllerManager		Kubernetes controller activity
+scheduler				Pod scheduling decisions
+
+
+
+
+
+Most important for security
+ audit and authenticator.
+- Audit logs help identify API operations.
+- Authenticator logs help investigate IAM-to-Kubernetes authentication.
 
 
 
 
 
 
+5. Enable EKS control plane logging
+If you have an existing cluster, inspect the configuration:
+1. Open AWS Console → EKS → Clusters.
+2. Select your cluster.
+3. Open Observability or the logging section in the cluster configuration (console layout may vary).
+4. Inspect control plane logging.
+5. Check whether audit and authenticator are enabled.
+For a new or existing cluster, the AWS CLI command to enable these two log types is:
+aws eks update-cluster-config \
+  --name <cluster-name> \
+  --logging '{
+    "clusterLogging": [
+      {
+        "types": ["audit", "authenticator"],
+        "enabled": true
+      }
+    ]
+  }'
 
+
+This changes the cluster configuration. Don't run it against a production cluster without approval.
+6. Connect this with your existing CloudTrail monitoring
+You already built CloudTrail monitoring with EventBridge and SNS.
+
+You can extend that approach:
+EKS Control Plane
+       |
+       v
+CloudWatch Logs
+       |
+       v
+Metric Filters / Subscription Filters
+       |
+       v
+CloudWatch Alarms / Event Processing
+       |
+       v
+SNS Notifications
+
+
+Separately:
+AWS API Activity
+       |
+       v
+CloudTrail
+       |
+       v
+EventBridge
+       |
+       v
+SNS
+
+
+This gives you visibility into both Kubernetes API activity and AWS management activity.
+
+
+
+
+
+
+7. Security detections to prioritize
+- Unexpected cluster-admin policy association.
+- New EKS access entry for an unfamiliar IAM role.
+- Repeated authentication failures.
+- Unauthorized Secret access.
+- Privileged pod creation.
+- Unexpected RoleBinding or ClusterRoleBinding changes.
+- Deletion of important workloads or namespaces.
+Key takeaway: CloudTrail tells you what happened at the AWS API layer. Kubernetes audit logs tell you what happened inside the Kubernetes API. Correlating both gives you a much stronger incident investigation capability.
 
 
 
