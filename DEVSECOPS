@@ -27987,6 +27987,7 @@ Don't confuse these two:
 
 - IAM authorization to access an EKS cluster.
 - Kubernetes authorization to perform operations within that cluster.
+
 A user can successfully authenticate but still receive:
 Error from server (Forbidden):
 pods is forbidden
@@ -27994,6 +27995,26 @@ pods is forbidden
 
 This is an authorization failure, not necessarily an authentication failure.
 
+
+
+
+5. Practical design exercise
+Suppose you have an IAM role:
+
+arn:aws:iam::123456789012:role/DevSecOpsDeveloperRole
+
+The developer needs to:
+- List pods.
+- View deployments.
+- Create deployments.
+- Update deployments.
+- Access only the development namespace.
+The developer must not:
+- Create ClusterRoles.
+- Modify RBAC permissions.
+- Access production workloads.
+- Delete namespaces.
+The appropriate design is a namespace-scoped access entry association or equivalent Kubernetes RBAC configuration—not cluster administrator access.
 
 
 
@@ -28005,8 +28026,80 @@ Lesson 4: EKS Cluster Endpoint Security
 
 
 
+The EKS cluster endpoint is the Kubernetes API server endpoint. It is the control-plane entry point used by kubectl, CI/CD systems, administrators, and Kubernetes clients to manage the cluster.
+
+Securing this endpoint is critical because anyone who can reach it has access to the cluster's API surface—although authentication and authorization are still required.
+1. Public vs. private endpoint access
+Public endpoint
+Larger exposure
+- Kubernetes API endpoint is reachable over the internet.
+- Access can be restricted using allowed public IPv4 CIDR ranges.
+- Authentication and authorization are still required.
+- Useful when administrators or CI/CD systems need access from external networks.
+  
+  Private endpoint
+  Reduced public exposure
+- Kubernetes API endpoint is accessible through the cluster's private network path.
+- Not directly reachable from the public internet.
+- Administrators and automation need an appropriate private access path.
+- Reduces exposure to internet-based scanning and attacks.
+  
+  Public and private
+- Both access paths are enabled.
+- Public access can be restricted to trusted CIDRs.
+- Private access supports clients operating within the private network.
 
 
+
+
+4. Inspect endpoint settings in AWS Console
+No cluster creation is required for this lesson.
+1. Open AWS Console → Amazon EKS.
+2. Select Clusters.
+3. Open an existing cluster, if available.
+4. Select the Networking tab.
+5. Find Cluster endpoint access
+
+
+
+
+
+5. Production hardening recommendations
+Control	Recommended approach
+Public endpoint	Disable if not required
+Private endpoint	Enable when private administration is available
+Public CIDRs	Restrict to approved, stable public IP ranges
+IAM authentication	Use dedicated IAM roles
+EKS access policies	Grant minimum required scope
+Kubernetes RBAC	Avoid unnecessary cluster-wide privileges
+Credentials	Avoid long-lived IAM user credentials
+
+
+
+
+
+6. Security assessment
+When reviewing an EKS cluster, record:
+Cluster:
+Public endpoint:
+Private endpoint:
+Allowed public CIDRs:
+Is 0.0.0.0/0 configured?
+Who can access the cluster?
+Which IAM roles have cluster-admin access?
+
+
+
+
+Lesson 5: Worker Node and Node Group Security
+An EKS worker node is the compute machine that runs your Kubernetes pods. In a standard EC2-backed EKS node group, each worker node is an EC2 instance.
+
+From a security perspective, a compromised worker node can expose:
+- Workloads running on that node.
+- Credentials available to the node.
+- Container runtime and kubelet interfaces.
+- Data accessible to mounted volumes.
+- Other workloads, depending on isolation controls.
 
 
 
