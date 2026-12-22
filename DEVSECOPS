@@ -28943,3 +28943,159 @@ This completes the EKS learning section. It is a curriculum completion, not a cl
 
 
 
+
+Stage 10.7 — IRSA
+
+
+
+Lesson 1: IAM Roles for Service Accounts — Fundamentals
+
+IRSA allows a Kubernetes workload running in EKS to access AWS services using its own IAM role.
+
+The key security benefit: you don't need to give every pod the worker node's IAM permissions.
+
+
+
+1. The problem IRSA solves
+Imagine an EKS worker node running three applications:
+- Payment API needs access to an S3 bucket.
+- Reporting API needs access to DynamoDB.
+- Frontend API needs no AWS permissions.
+
+Without workload-specific identities, applications may be able to obtain credentials associated with the worker node IAM role.
+
+
+Each workload receives only the AWS permissions it needs.
+
+
+
+3. How IRSA authentication works
+
+IRSA uses an OIDC identity provider associated with your EKS cluster.
+
+The authentication flow:
+
+1
+Kubernetes Service Account
+Identifies the workload.
+
+2
+Projected OIDC token
+Contains the service account identity.
+
+3
+AWS STS
+Receives AssumeRoleWithWebIdentity.
+
+4
+IAM trust policy
+Validates the issuer, audience and subject.
+
+5
+Temporary AWS credentials
+Returned for the permitted IAM role.
+
+6
+AWS service
+The application makes authorized API calls.
+
+
+
+The important AWS STS operation is:
+AssumeRoleWithWebIdentity
+
+
+Unlike AssumeRole, which commonly uses AWS credentials to assume another role, this operation exchanges a trusted OIDC web identity token for temporary AWS credentials.
+
+
+
+
+4. The three important IRSA components
+
+Component						Purpose
+
+OIDC provider					Establishes trust in the EKS cluster's identity issuer
+Kubernetes Service Account		Identifies the workload
+IAM role and trust policy		Determines which workload can assume the role
+
+
+The trust policy is particularly important.
+
+
+
+Example:
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {
+        "Federated": "arn:aws:iam::123456789012:oidc-provider/oidc.eks.ap-south-1.amazonaws.com/id/EXAMPLE"
+      },
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+        "StringEquals": {
+          "oidc.eks.ap-south-1.amazonaws.com/id/EXAMPLE:aud": "sts.amazonaws.com",
+          "oidc.eks.ap-south-1.amazonaws.com/id/EXAMPLE:sub": "system:serviceaccount:production:payment-sa"
+        }
+      }
+    }
+  ]
+}
+
+
+Notice the sub condition:
+system:serviceaccount:production:payment-sa
+
+
+This restricts role assumption to the payment-sa service account in the production namespace.
+If you omit or weaken this condition, you may unintentionally allow other workloads to assume the role.
+
+
+
+
+
+5. IRSA security risks
+Watch for these misconfigurations:
+- Trust policy allows all service accounts using a wildcard.
+- Trust policy uses the wrong OIDC provider.
+- IAM role has excessive AWS permissions.
+- Multiple applications share one IAM role unnecessarily.
+- Kubernetes users can create or modify service accounts and pods without adequate controls.
+- Node metadata remains accessible to workloads that should not use node credentials.
+Important: IRSA does not automatically prevent access to EC2 instance metadata. You must separately protect workloads from obtaining node-role credentials.
+
+
+
+
+
+
+
+
+6. IRSA vs. node IAM role
+
+Question				Node IAM role							IRSA
+
+Identity				 belongs to	EC2 worker node				Kubernetes service account
+Scope					Node-level								Workload-level
+Permissions				Potentially shared by workloads			Separately assigned
+Credential source		EC2 instance metadata					OIDC token exchanged through STS
+Least privilege			Harder to achieve per application		Easier to achieve per application
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
