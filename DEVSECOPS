@@ -28666,6 +28666,278 @@ Key takeaway: CloudTrail tells you what happened at the AWS API layer. Kubernete
 
 
 
+Lesson 9: Threat Scenarios and Incident Investigation
+
+We'll approach this as an AWS security incident response exercise. The objective is to understand the attack path, identify evidence, determine impact, and contain the incident.
+
+Scenario 1 — Compromised IAM credentials
+
+Situation: An attacker obtains credentials belonging to an IAM role that has EKS cluster-admin access.
+
+Possible attack path:
+
+Compromised IAM credentials
+		|
+EKS authentication
+		|
+Cluster-admin authorization
+		|
+Unauthorized workload or configuration changes
+
+
+Evidence to inspect:
+- CloudTrail: AssumeRole, CreateAccessEntry, AssociateAccessPolicy.
+- EKS authenticator logs: identity attempting authentication.
+- Kubernetes audit logs: resources created, modified, or deleted.
+- IAM: role permissions and trust policy.
+Containment:
+1. Disable or revoke the compromised credentials where appropriate.
+2. Restrict or remove the compromised principal's EKS access.
+3. Review any new access entries and policy associations.
+4. Investigate all actions performed by the identity.
+5. Rotate any credentials potentially exposed by the incident.
+Important: Revoking an IAM role's EKS access does not necessarily terminate already-running workloads created by that identity.
+
+
+
+
+
+Scenario 2 — Privileged pod compromise
+
+Situation: An attacker exploits a vulnerable web application running in a Kubernetes pod.
+
+The pod has:
+securityContext:
+  privileged: true
+
+This substantially weakens container isolation.
+
+Potential impact:
+- Access to host resources.
+- Increased risk of container escape.
+- Exposure of node credentials.
+- Compromise of other workloads on the same node.
+Evidence to inspect:
+kubectl get pods -A
+
+
+Inspect the suspicious pod:
+kubectl get pod <pod-name> \
+  -n <namespace> -o yaml
+
+
+Check:
+- privileged
+- hostPID
+- hostNetwork
+- hostPath
+- serviceAccountName
+- Container image and image digest
+- Recent pod creation events
+Containment:
+- Isolate the affected workload.
+- Preserve logs and relevant forensic evidence.
+- Identify whether the worker node was compromised.
+- Replace compromised workloads from trusted images.
+- Rotate potentially exposed credentials.
+Don't immediately delete the pod if doing so would destroy evidence needed for investigation.
+
+
+Scenario 3 — Kubernetes Secret exposure
+
+Situation: An application developer has excessive permissions and retrieves a production database Secret.
+
+Potential consequences:
+- Database credential theft.
+- Unauthorized database access.
+- Data exfiltration.
+- Lateral movement into other services.
+
+Inspect access:
+kubectl auth can-i get secrets \
+  --as=<identity> \
+  -n production
+
+
+Review Kubernetes audit logs for Secret retrieval events and correlate them with the user's IAM identity.
+
+Containment:
+
+1. Revoke excessive permissions.
+2. Rotate the exposed database credentials.
+3. Review database authentication logs.
+4. Check whether other Secrets were accessed.
+5. Identify how the excessive permissions were granted.
+Scenario 4 — Suspicious node activity
+Situation: A worker node begins exhibiting unusual processes or network behaviour.
+
+Investigate:
+
+Evidence source	What to inspect
+CloudTrail	EC2 and IAM API activity
+EKS audit logs	Pod and workload changes
+EC2	Instance status and configuration
+GuardDuty	Runtime and AWS threat findings, if enabled
+Container logs	Unexpected application activity
+Kubernetes events	Pod scheduling and failure events
+Potential response:
+- Cordon the node to prevent new workloads.
+- Preserve forensic evidence.
+- Drain workloads only after considering the impact and evidence requirements.
+- Replace the node from a trusted configuration.
+- Investigate the original entry point.
+
+
+
+
+
+5. Your EKS incident response workflow
+Use this sequence during an actual incident:
+1. Detect
+   GuardDuty, CloudTrail, Kubernetes audit logs, alerts.
+   
+2. Identify
+   Determine the affected IAM principal, pod, namespace, node, and resources.
+   
+3. Contain
+   Revoke access, isolate workloads, and restrict compromised identities.
+   
+4. Investigate
+   Correlate timestamps and identities across AWS and Kubernetes logs.
+   
+5. Eradicate
+   Remove persistence, fix misconfigurations, and rotate credentials.
+   
+6. Recover
+   Redeploy trusted workloads and verify cluster integrity.
+
+
+
+
+
+6. What you should remember
+The most important distinction in EKS investigations:
+- IAM compromise: Investigate AWS identity and permissions.
+- Kubernetes authorization abuse: Investigate RBAC and EKS access policies.
+- Pod compromise: Investigate workload configuration and container isolation.
+- Node compromise: Investigate the underlying EC2 host and its IAM role.
+- Secret exposure: Investigate access, rotate credentials, and assess downstream impact.
+
+
+
+
+
+Lesson 10: Security Review and Practical Assessment
+
+This is the final EKS lesson. We'll consolidate the security controls into an assessment framework you can use during an actual AWS security review.
+
+1. EKS security assessment checklist
+
+Security area							What to assess
+
+IAM authentication					Only approved IAM principals have cluster access
+EKS Access Entries					No unexpected access entries
+EKS access policies					No unnecessary cluster-admin assignments
+Kubernetes RBAC						No excessive ClusterRoleBindings
+API endpoint						Public access restricted or disabled
+Worker nodes						Least-privilege node IAM roles
+IMDS								IMDSv2 required; workload access restricted
+Pod security						No unnecessary privileged containers
+Linux capabilities					Unnecessary capabilities dropped
+Host namespaces						No unjustified host namespace sharing
+Secrets								Encryption and access controls configured
+Audit logging						Audit and authenticator logs enabled
+Monitoring							Suspicious activity detected and investigated
+
+
+
+
+
+
+
+
+2. High-risk findings to recognize
+
+Public API endpoint
+High risk
+Public endpoint accessible from 0.0.0.0/0, without a justified business requirement.
+
+Excessive cluster permissions
+High risk
+Multiple users or automation roles have unnecessary cluster-admin privileges.
+
+Privileged workloads
+High risk
+Application pods run privileged without a documented requirement.
+
+Broad node IAM permissions
+High risk
+Worker nodes have AdministratorAccess or unrelated application permissions.
+
+Missing audit visibility
+Medium–high risk
+Audit and authenticator logs are disabled, limiting investigation capabilities.
+
+
+
+
+
+3. Assessment commands
+Run these against an existing cluster when available.
+
+Cluster access configuration:
+aws eks describe-cluster \
+  --name <cluster-name> \
+  --query 'cluster.resourcesVpcConfig'
+
+
+Access entries:
+aws eks list-access-entries \
+  --cluster-name <cluster-name>
+
+
+Associated access policies:
+aws eks list-associated-access-policies \
+  --cluster-name <cluster-name> \
+  --principal-arn <role-arn>
+
+
+Kubernetes cluster-admin bindings:
+kubectl get clusterrolebindings -o wide
+
+
+Privileged pods:
+kubectl get pods -A -o json
+
+
+For a full assessment, inspect the returned pod specifications for privileged containers, host namespaces, hostPath mounts, and security contexts.
+
+https://www.devopsakademi.com/content/images/size/w1000/2026/02/image-13.png
+
+
+
+https://www.devopsakademi.com/eks-security-hardening-best-practices-protecting-your-kubernetes-workloads-on-aws/
+
+
+
+
+The security layers work together:
+1. IAM controls AWS identity.
+2. EKS Access Entries establish cluster access.
+3. Kubernetes RBAC controls Kubernetes permissions.
+4. Endpoint controls restrict API reachability.
+5. Node hardening protects worker infrastructure.
+6. Pod security limits workload privileges.
+7. Secrets management protects credentials.
+8. Audit logs provide investigation evidence.
+9. Threat detection identifies suspicious activity.
+
+
+
+
+
+
+
 
 
 
