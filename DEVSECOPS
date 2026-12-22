@@ -29086,6 +29086,121 @@ Least privilege			Harder to achieve per application		Easier to achieve per appli
 
 
 
+IRSA Lesson 2 — Hands-on configuration walkthrough
+
+We'll construct the complete configuration in sequence:
+1. Identify the EKS OIDC issuer.
+2. Create the IAM OIDC provider.
+3. Create a least-privilege IAM policy.
+4. Create the IAM role and trust policy.
+5. Create a Kubernetes service account.
+6. Associate the role with the service account.
+7. Verify the credential flow.
+
+
+
+
+
+Lesson 3: Security Assessment and Troubleshooting
+
+
+1. Review the IAM trust policy
+The trust policy determines which Kubernetes service account can assume an IAM role.
+
+
+
+Secure example:
+{
+  "Effect": "Allow",
+  "Principal": {
+    "Federated": "arn:aws:iam::123456789012:oidc-provider/oidc.eks.ap-south-1.amazonaws.com/id/EXAMPLE"
+  },
+  "Action": "sts:AssumeRoleWithWebIdentity",
+  "Condition": {
+    "StringEquals": {
+      "oidc.eks.ap-south-1.amazonaws.com/id/EXAMPLE:aud": "sts.amazonaws.com",
+      "oidc.eks.ap-south-1.amazonaws.com/id/EXAMPLE:sub": "system:serviceaccount:production:payment-sa"
+    }
+  }
+}
+
+
+What to check:
+- Is the OIDC provider correct?
+- Is the audience restricted to sts.amazonaws.com?
+- Is the subject restricted to the intended namespace and service account?
+- Are wildcard conditions being used unnecessarily?
+A risky condition might look like:
+"StringLike": {
+  "oidc.eks.ap-south-1.amazonaws.com/id/EXAMPLE:sub":
+    "system:serviceaccount:*:*"
+}
+
+
+This potentially permits any service account from any namespace to assume the role, subject to the remaining trust conditions.
+
+
+
+
+
+2. Review IAM permissions
+A workload should receive only the permissions it needs.
+
+For example, if Payment API needs to read objects from one S3 bucket, avoid:
+{
+  "Effect": "Allow",
+  "Action": "s3:*",
+  "Resource": "*"
+}
+
+
+Prefer a narrowly scoped policy:
+{
+  "Effect": "Allow",
+  "Action": [
+    "s3:GetObject"
+  ],
+  "Resource": "arn:aws:s3:::payment-app-bucket/*"
+}
+
+
+If the application also needs to list the bucket, grant s3:ListBucket separately against the bucket ARN.
+
+
+
+
+
+
+4. CloudTrail investigation
+IRSA role assumption generates an STS event:
+AssumeRoleWithWebIdentity
+
+
+
+
+
+In CloudTrail, investigate:
+- eventSource: sts.amazonaws.com
+- eventName: AssumeRoleWithWebIdentity
+- requestParameters.roleArn
+- userIdentity
+- sourceIPAddress
+- Event time and associated role activity
+Look for unexpected role assumptions, unfamiliar identities, and unusual activity involving sensitive roles.
+
+
+
+5. IRSA security review checklist
+- [ ] OIDC provider matches the intended cluster.
+- [ ] Trust policy restricts the sub claim.
+- [ ] Audience is restricted.
+- [ ] No unnecessary wildcard service-account access.
+- [ ] IAM permissions follow least privilege.
+- [ ] Different applications use separate roles where appropriate.
+- [ ] Node metadata exposure is controlled.
+- [ ] CloudTrail role assumptions are monitored.
+
+
 
 
 
