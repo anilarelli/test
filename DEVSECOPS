@@ -29507,8 +29507,50 @@ Important: Don't automatically terminate EC2 instances, delete pods, or revoke p
 
 
 
-
 Lesson 4: Practical Security Operations and Coverage Assessment
+
+The goal is to learn how a DevSecOps engineer validates GuardDuty coverage, investigates findings, and keeps detection useful without generating unnecessary noise.
+
+
+Important: Enabling GuardDuty in one Region does not automatically mean it is enabled in every Region. A production security review should check all in-scope Regions and accounts.
+
+
+
+
+
+
+5. Practical coverage checklist
+Use this as a recurring security review:
+- [ ] GuardDuty enabled in every required Region.
+- [ ] All intended AWS accounts covered.
+- [ ] Required protection plans reviewed.
+- [ ] Findings routed to the correct notification channel.
+- [ ] High and critical findings investigated promptly.
+- [ ] Suppression rules documented and periodically reviewed.
+- [ ] Incident-response procedures documented.
+- [ ] Coverage gaps and exceptions assigned to owners.
+
+
+
+
+6. What you should take away
+A DevSecOps engineer's responsibility is not simply to switch GuardDuty on. It is to ensure that the right accounts and workloads are covered, findings reach the right people, investigations are repeatable, and suppression does not create blind spots.
+
+GuardDuty is now complete at the curriculum level. We have covered its detection model, EKS protections, findings, EventBridge integration, and operational review. We have not enabled or tested every paid protection plan in a live environment.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
