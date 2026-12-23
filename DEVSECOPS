@@ -29332,6 +29332,118 @@ For example:
 
 
 
+Lesson 2: EKS Protection and Runtime Monitoring
+This lesson covers two important GuardDuty capabilities for Kubernetes security. They solve different problems, and understanding that difference is important in real DevSecOps work.
+1. EKS Protection — Kubernetes control-plane threats
+GuardDuty EKS Protection analyzes Kubernetes audit logs to identify suspicious activity against the Kubernetes API.
+
+Examples:
+- Unexpected creation of privileged pods.
+- Suspicious access to Kubernetes Secrets.
+- Unusual creation of service accounts.
+- Unauthorized access attempts.
+- Suspicious changes to cluster permissions.
+
+
+
+
+
+
+Example attack:
+
+An attacker obtains credentials for an IAM role that has excessive EKS permissions.
+
+The attacker uses the Kubernetes API to create an unexpected workload.
+
+GuardDuty can analyze the audit activity and generate a finding if it matches a detection.
+2. Runtime Monitoring — threats inside workloads
+Runtime Monitoring looks beyond Kubernetes API activity.
+
+It monitors supported compute workloads for suspicious runtime behaviour.
+
+Examples include:
+- Unexpected process execution.
+- Cryptocurrency mining activity.
+- Suspicious shell execution.
+- Potential container compromise.
+- Activity associated with malware or known attack techniques.
+
+
+Runtime Monitoring uses a GuardDuty security agent on supported compute resources. For EKS, the agent is deployed as a component in the cluster.
+
+
+
+
+
+
+3. EKS Protection vs Runtime Monitoring
+
+	Area					EKS Protection							Runtime Monitoring
+	
+Primary visibility			Kubernetes API audit activity			Runtime activity
+Focus						Control-plane threats					Workload and host threats
+Detects						Suspicious API operations				Suspicious processes and behaviour
+Example						Unauthorized Secret access				Suspicious shell execution
+Main evidence				Kubernetes audit events					Runtime telemetry
+
+
+
+
+
+Important
+ These protections complement each other. Enabling one does not mean you have enabled the other.
+
+
+
+
+
+4. Real-world attack scenario
+Imagine an attacker compromises a payment application running in EKS.
+
+Phase 1 — Initial compromise
+
+The attacker exploits an application vulnerability.
+
+Phase 2 — Runtime activity
+
+The attacker executes unexpected commands inside the container.
+
+Runtime Monitoring may detect suspicious process activity.
+
+Phase 3 — Kubernetes API abuse
+
+The attacker attempts to access Kubernetes Secrets or create another workload.
+
+EKS Protection may detect suspicious API activity.
+
+Phase 4 — AWS identity abuse
+
+The attacker attempts to use stolen AWS credentials.
+
+GuardDuty's foundational threat detection may identify suspicious AWS API activity.
+
+This is why multiple detection layers matter.
+5. Inspect the protection plans
+If you have an existing AWS account:
+1. Open Amazon GuardDuty.
+2. Select Protection plans.
+3. Find EKS Protection.
+4. Inspect its status.
+5. Find Runtime Monitoring.
+6. Inspect its status and supported resource coverage.
+
+
+
+
+6. DevSecOps responsibilities
+In a production environment, you may be expected to:
+- Verify EKS Protection is enabled.
+- Verify Runtime Monitoring coverage.
+- Review GuardDuty findings.
+- Investigate affected pods and nodes.
+- Correlate findings with Kubernetes audit logs.
+- Integrate findings with EventBridge and incident response.
+- Ensure security monitoring remains enabled after cluster upgrades.
 
 
 
@@ -29339,10 +29451,14 @@ For example:
 
 
 
-
-
-
-
+7. One important limitation
+GuardDuty is not a complete replacement for:
+- Kubernetes admission controls.
+- Runtime enforcement tools.
+- Network policies.
+- Vulnerability management.
+- IAM least-privilege controls.
+Detection is valuable, but preventing the initial compromise remains essential.
 
 
 
