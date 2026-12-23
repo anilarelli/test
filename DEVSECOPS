@@ -29463,6 +29463,59 @@ Detection is valuable, but preventing the initial compromise remains essential.
 
 
 
+Lesson 3: Findings, Severity, Investigation and Automated Response
+
+This is where GuardDuty becomes operationally useful. A DevSecOps engineer must know how to interpret a finding, determine its impact, investigate the evidence, and route it to the right response team.
+
+
+3. Example: Suspicious IAM activity
+
+Imagine GuardDuty reports suspicious API activity involving an IAM role.
+
+Your investigation:
+1. Identify the affected IAM role.
+2. Inspect the finding's account, Region, and timestamps.
+3. Open the corresponding CloudTrail events.
+4. Determine which API operations were performed.
+5. Check the role's trust policy and permissions.
+6. Determine whether credentials may have been compromised.
+
+
+
+4. GuardDuty → EventBridge → SNS
+You already configured EventBridge and SNS during your CloudTrail lessons. We can reuse that architecture.
+
+
+
+
+A useful EventBridge event pattern for high-severity findings:
+{
+  "source": ["aws.guardduty"],
+  "detail-type": ["GuardDuty Finding"],
+  "detail": {
+    "severity": [
+      { "numeric": [">=", 7] }
+    ]
+  }
+}
+
+
+
+
+Important: Don't automatically terminate EC2 instances, delete pods, or revoke production roles based on every finding. Automated containment can cause outages or destroy forensic evidence. Use approval gates and carefully defined response conditions.
+
+
+
+
+
+Lesson 4: Practical Security Operations and Coverage Assessment
+
+
+
+
+
+
+
 
 
 
