@@ -29206,6 +29206,148 @@ Look for unexpected role assumptions, unfamiliar identities, and unusual activit
 
 
 
+10.8 — Amazon GuardDuty
+
+
+
+Lesson 1: Architecture and Threat Detection
+Amazon GuardDuty is an AWS-managed threat detection service. It continuously analyzes supported AWS data sources to identify suspicious activity, compromised credentials, malicious infrastructure, and potential threats.
+
+For a DevSecOps engineer, GuardDuty is important because it helps detect threats across AWS workloads and Kubernetes environments.
+
+
+
+
+
+
+GuardDuty uses several data sources:
+
+Data source							What it helps detect
+
+CloudTrail management events		Suspicious AWS API activity
+VPC Flow Logs						Unusual network connections
+DNS logs							Communication with suspicious domains
+EKS audit logs						Suspicious Kubernetes API activity
+Runtime monitoring					Suspicious activity inside supported workloads
+Malware Protection					Potential malware in supported AWS resources
+
+
+
+GuardDuty manages the underlying analysis. You don't need to manually configure or maintain log-processing infrastructure for its core detections.
+
+
+
+
+
+2. Important GuardDuty protection plans
+
+Protection								Security purpose
+
+Foundational threat detection			Identifies suspicious AWS activity
+S3 Protection							Detects suspicious access patterns involving S3
+EKS Protection							Detects suspicious Kubernetes control-plane activity
+Runtime Monitoring						Detects threats inside supported compute workloads
+Malware Protection						Scans supported resources for malware
+RDS Protection							Detects suspicious database login activity
+Lambda Protection						Detects suspicious activity involving supported Lambda workloads
+
+
+
+
+Availability and supported resources can vary by AWS Region and feature configuration.
+
+
+
+3. GuardDuty vs CloudTrail
+
+This distinction matters.
+
+CloudTrail											GuardDuty
+
+Records AWS API activity							Analyzes activity for threats
+Provides investigation evidence						Produces security findings
+Records actions and identities						Identifies suspicious patterns
+Does not inherently classify every event as malicious	Uses threat intelligence and detection models
+
+
+
+
+
+Example:
+
+An IAM role makes an unusual API call.
+- CloudTrail records the API request.
+- GuardDuty may identify the activity as suspicious and generate a finding.
+- You investigate the finding using CloudTrail evidence.
+
+
+
+
+
+
+
+5. Why GuardDuty matters for EKS
+Consider this scenario:
+
+An attacker compromises an application pod and starts executing suspicious commands.
+
+GuardDuty's EKS-related protections can help identify suspicious activity, depending on which protection plans are enabled.
+
+The investigation can combine:
+1. GuardDuty findings.
+2. EKS audit logs.
+3. CloudTrail identity activity.
+4. Runtime monitoring findings.
+5. Kubernetes workload and node information.
+This helps connect a suspicious workload event to its AWS identity and possible impact.
+
+
+
+
+6. Where to inspect GuardDuty
+In the AWS Console:
+1. Open Amazon GuardDuty.
+2. Select Findings.
+3. Inspect the findings dashboard.
+4. Open Protection plans.
+5. Review which protections are enabled.
+
+
+
+
+
+7. Key distinction: Detection vs prevention
+
+GuardDuty is primarily a detection service, not a firewall or prevention engine.
+
+For example:
+- GuardDuty detects suspicious activity.
+- Security Groups control network access.
+- IAM controls AWS permissions.
+- Kubernetes RBAC controls Kubernetes API permissions.
+- EventBridge can route GuardDuty findings to automated response workflows.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
