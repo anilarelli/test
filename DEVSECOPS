@@ -29543,11 +29543,138 @@ GuardDuty is now complete at the curriculum level. We have covered its detection
 
 
 
+Stage 10.9 — Amazon Inspector
+
+
+Amazon Inspector is an AWS vulnerability management service. It continuously discovers eligible workloads and evaluates them for software vulnerabilities and unintended network exposure.
+
+For a DevSecOps engineer, the important distinction is:
+- GuardDuty: Detects suspicious or potentially malicious activity.
+- Inspector: Identifies vulnerabilities and exposure risks.
+- Security Hub: Aggregates and prioritizes security findings across AWS services.
 
 
 
 
 
+1. What does Inspector scan?
+
+
+EC2 instances
+Identifies operating-system and installed-package vulnerabilities using supported scanning methods.
+
+
+Container images
+Scans eligible container images in Amazon ECR for known vulnerabilities before deployment.
+
+
+Lambda functons
+Identifies vulnerabilities in supported Lambda runtimes and associated dependencies.
+
+
+Network reachability
+Identifies certain unintended network exposure paths for supported AWS resources.
+
+
+
+
+
+
+2. How vulnerability detection works
+For example, imagine an EC2 instance running an outdated OpenSSL package.
+1. Inspector discovers the eligible instance.
+2. It collects supported software inventory information.
+3. It compares package versions against vulnerability intelligence, including CVE information.
+4. It generates a finding when a vulnerability is identified.
+5. You review severity, affected package, remediation guidance, and resource details.
+
+
+
+
+
+5. Console inspection — no resources required
+Open AWS Console → Amazon Inspector.
+
+Inspect:
+1. Account management and coverage.
+2. EC2 scanning.
+3. ECR container image scanning.
+4. Lambda standard scanning.
+5. Findings.
+6. Suppression rules.
+
+
+
+
+
+Lesson 2: Scanning Coverage and Configuration
+
+1. Understand the three main scanning categories
+
+Scanning category		What Inspector evaluates
+
+EC2						Operating system packages and supported software vulnerabilities
+ECR						Container image packages and known CVEs
+Lambda					Supported function runtimes and dependencies
+
+
+
+2. Continuous scanning vs scan-on-push
+ECR scanning:
+- Basic scanning: identifies operating-system vulnerabilities.
+- Enhanced scanning: uses Amazon Inspector and supports continuous scanning and scan-on-push.
+- Scan-on-push: evaluates an image when it is pushed.
+- Continuous scanning: reevaluates images as new vulnerability information becomes available.
+This matters because an image that was clean when built can become vulnerable when a new CVE is published.
+
+
+
+
+
+3. Coverage assessment
+A security engineer should verify:
+- Are all production EC2 instances covered?
+- Are all relevant ECR repositories included?
+- Are image scanning settings configured appropriately?
+- Are Lambda functions included where applicable?
+- Are resources excluded without documented justification?
+- Are findings being reviewed and remediated?
+
+
+4. Practical console inspection
+Open Amazon Inspector → Account management → Coverage.
+
+Review the resource coverage categories and identify whether any resources are:
+- Covered
+- Not covered
+- Excluded
+- Not eligible
+
+
+
+
+Lesson 4: Remediation and CI/CD Integration
+
+Now let's connect vulnerability management to real DevSecOps engineering work.
+
+2. Integrating Inspector into a Jenkins pipeline
+There is an important distinction:
+- Inspector scans eligible ECR images.
+- Jenkins runs your CI/CD pipeline.
+- A deployment policy decides whether an image is allowed to proceed.
+
+
+
+
+Inspector findings do not automatically stop Jenkins deployments.
+
+A typical architecture is:
+1. Jenkins builds the container.
+2. Jenkins pushes the image to ECR.
+3. Inspector scans the image.
+4. Jenkins retrieves relevant findings through the AWS API.
+5. A policy evaluates severity and exceptions.
+6. Deployment proceeds or is blocked.
 
 
 
